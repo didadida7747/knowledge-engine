@@ -1,0 +1,67 @@
+services:
+  ke:
+    build: .
+    image: knowledge-engine:1.0.0
+    container_name: knowledge-engine
+    ports:
+      - "8787:8787"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8787/health', timeout=3).read()"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    environment:
+      # 容器内数据源路径（对应下面的卷挂载）
+      KE_DOUBAO_CONTENT_JSON: /data/content.json
+      KE_DOUBAO_ROOT: /data/doubao-root
+      KE_DOUBAO_SITE_URL: http://127.0.0.1:8080/资料库手机版.html
+      KE_OBSIDIAN_VAULT: /data/obsidian
+      KE_EXTRA_FOLDERS: '["/data/resources", "/data/internship"]'
+      KE_STORE_DIR: /store
+      KE_HOST: 0.0.0.0
+      # 容器绑定 0.0.0.0 = 局域网可达，管理令牌必设（部署前改成强随机值）
+      KE_ADMIN_TOKEN: change-me-before-deploy
+      # 索引含私人笔记：读接口也建议设令牌
+      # KE_READ_TOKEN: another-strong-token
+      # CORS 白名单按实际前端来源修改
+      KE_CORS_ORIGINS: '["http://localhost:5173", "http://127.0.0.1:8080"]'
+      # 问答模型（可选）：取消注释并填 key 后 /ask 走 LLM 引用回答
+      # KE_QA_MODEL: Qwen/Qwen2.5-7B-Instruct
+      # KE_OPENAI_BASE_URL: https://api.siliconflow.cn/v1
+      # KE_OPENAI_API_KEY: sk-xxx
+    volumes:
+      # 四库数据源（只读）。中文路径 Docker Desktop 可正常挂载。
+      - "E:/02-项目/ai资料(豆包)/_手机网站构建/content.json:/data/content.json:ro"
+      - "E:/02-项目/ai资料(豆包):/data/doubao-root:ro"
+      - "D:/A-github and obsidian/new:/data/obsidian:ro"
+      - "E:/01-资料/个人资源库:/data/resources:ro"
+      - "E:/01-资料/找实习:/data/internship:ro"
+      # 索引持久化与模型缓存
+      - "D:/ke-store:/store"
+      - "hf-cache:/hf"
+
+  # 首次构建索引：docker compose run --rm build
+  build:
+    image: knowledge-engine:1.0.0
+    profiles: ["tools"]
+    depends_on: [ke]
+    volumes:
+      - "E:/02-项目/ai资料(豆包)/_手机网站构建/content.json:/data/content.json:ro"
+      - "E:/02-项目/ai资料(豆包):/data/doubao-root:ro"
+      - "D:/A-github and obsidian/new:/data/obsidian:ro"
+      - "E:/01-资料/个人资源库:/data/resources:ro"
+      - "E:/01-资料/找实习:/data/internship:ro"
+      - "D:/ke-store:/store"
+      - "hf-cache:/hf"
+    environment:
+      KE_DOUBAO_CONTENT_JSON: /data/content.json
+      KE_DOUBAO_ROOT: /data/doubao-root
+      KE_OBSIDIAN_VAULT: /data/obsidian
+      KE_EXTRA_FOLDERS: '["/data/resources", "/data/internship"]'
+      KE_STORE_DIR: /store
+      HF_HOME: /hf
+    command: python -m knowledge_engine build
+
+volumes:
+  hf-cache:

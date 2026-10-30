@@ -1,0 +1,106 @@
+"""标题感知 + 滑动窗口的中英混合分块器。
+
+策略：先按 Markdown 标题切成 section，section 顺序打包到 chunk_size；
+超长 section 用带 overlap 的滑动窗口，窗口边界优先落在句末（。！？.!?\n）。
+"""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+
+from .schemas import DocRecord
+
+_HEADING = re.compile(r"^(#{1,6})[ \t]+([^\n]*)", re.M)
+_SENT_END = "。！？!?\n"
+
+
+@dataclass
+class ChunkParams:
+    size: int
+    overlap: int
+    min_chars: int
+    max_per_doc: int
+
+    def fingerprint(self) -> str:
+        return f"{self.size}-{self.overlap}-{self.min_chars}-{self.max_per_doc}"
+
+
+def _split_sections(text: str) -> list[tuple[str, str]]:
+    """返回 [(小标题, 该节正文（不含标题行）)]；无标题的文档整体作为一节。"""
+    marks = [(m.start(), m.end(), (m.group(2) or "").strip()) for m in _HEADING.finditer(text)]
+    if not marks:
+        return [("", text)]
+    sections = []
+    first = text[: marks[0][0]].strip()
+    if first:
+        sections.append(("", first))
+    for i, (start, end, title) in enumerate(marks):
+        nxt = marks[i + 1][0] if i + 1 < len(marks) else len(text)
+        body = text[end:nxt].strip()
+        sections.append((title, body))
+    return sections
+
+
+def _window(sentence: str, size: int, overlap: int) -> list[str]:
+    if len(sentence) <= size:
+        return [sentence]
+    out = []
+    i = 0
+    n = len(sentence)
+    while i < n:
+        j = min(i + size, n)
+        cut = -1
+        if j < n:
+            # 在 [i+size*0.6, j] 里找最后一个句末，避免硬切断句
+            for k in range(j, i + int(size * 0.6), -1):
+                if sentence[k - 1] in _SENT_END:
+                    cut = k
+                    break
+            if cut > i:
+                j = cut
+        piece = sentence[i:j].strip().lstrip("。！？.!?；;，,")
+        if piece:
+            out.append(piece)
+        if j >= n:
+            break
+        i = max(j - overlap, i + 1)
+    return out
+
+
+def chunk_doc(doc: DocRecord, params: ChunkParams) -> list[str]:
+    """返回按顺序排列的块文本列表。"""
+    buf: list[str] = []
+    buf_len = 0
+    chunks: list[str] = []
+
+    def flush():
+        nonlocal buf, buf_len
+        if buf:
+            chunks.append("\n".join(buf).strip())
+        buf, buf_len = [], 0
+
+    for head, body in _split_sections(doc.text):
+        for piece in _window(body, params.size, params.overlap):
+            # 标题作为锚点：长节滑窗后每个窗口都保留所属标题，利于检索
+            piece = f"{head}\n{piece}".strip() if head else piece
+            if buf_len + len(piece) <= params.size or buf_len < params.min_chars:
+                buf.append(piece)
+                buf_len += len(piece) + 1
+            else:
+                flush()
+                buf, buf_len = [piece], len(piece)
+            while buf_len >= params.size:
+                flush()
+                break
+        if len(chunks) >= params.max_per_doc:
+            break
+
+    flush()
+    # 过短的尾块并入前一块
+    merged: list[str] = []
+    for c in chunks:
+        if len(c) < params.min_chars and merged:
+            merged[-1] = merged[-1] + "\n" + c
+        else:
+            merged.append(c)
+    return merged[: params.max_per_doc]

@@ -1,0 +1,23 @@
+# 构建上下文瘦身：镜像只需要 pyproject + src
+.venv/
+venv/
+store/
+backups/
+logs/
+public/
+.env
+.git/
+.gitignore
+.pytest_cache/
+__pycache__/
+*.pyc
+*.egg-info/
+tests/
+docs/
+eval/
+integration/
+scripts/
+Dockerfile
+docker-compose.yml
+README.md
+uv.lock

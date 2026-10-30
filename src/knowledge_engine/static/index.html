@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>四库知识引擎 · Knowledge Engine</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #fff; --text: #1c2130; --muted: #6b7280;
+    --brand: #2563eb; --brand-soft: #dbeafe; --border: #e5e7eb; --mark: #fde68a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0f1420; --card: #171d2b; --text: #e5e9f2; --muted: #8a93a6;
+            --brand: #60a5fa; --brand-soft: #1e3a5f; --border: #262e42; --mark: #665014; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif; }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 24px 16px 80px; }
+  h1 { font-size: 1.35rem; margin: 0 0 2px; }
+  .sub { color: var(--muted); font-size: .85rem; margin-bottom: 14px; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+  .chip { background: var(--brand-soft); color: var(--brand); border-radius: 999px;
+          padding: 2px 10px; font-size: .75rem; }
+  .bar { display: flex; gap: 8px; flex-wrap: wrap; }
+  .bar input[type=search] { flex: 1 1 300px; padding: 11px 14px; font-size: 1rem;
+      border: 1px solid var(--border); border-radius: 10px; background: var(--card); color: var(--text); }
+  .bar select, .bar button { padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px;
+      background: var(--card); color: var(--text); font-size: .9rem; }
+  .bar button { background: var(--brand); color: #fff; border: none; cursor: pointer; font-weight: 600; }
+  .meta { color: var(--muted); font-size: .8rem; margin: 10px 2px; min-height: 1.1em; }
+  .item { background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+          padding: 12px 14px; margin: 10px 0; }
+  .item .rank { color: var(--muted); font-variant-numeric: tabular-nums; margin-right: 6px; }
+  .item a.title { color: var(--brand); font-weight: 650; text-decoration: none; font-size: 1.02rem; }
+  .item a.title:hover { text-decoration: underline; }
+  .item .badges { margin: 4px 0; display: flex; gap: 8px; flex-wrap: wrap;
+                  font-size: .74rem; color: var(--muted); }
+  .badge { background: var(--brand-soft); color: var(--brand); border-radius: 4px; padding: 1px 7px; }
+  .snippet { font-size: .9rem; line-height: 1.55; margin: 6px 0 0; color: var(--text); }
+  mark { background: var(--mark); color: inherit; border-radius: 3px; padding: 0 2px; }
+  .ask { margin-top: 26px; background: var(--card); border: 1px solid var(--border);
+         border-radius: 12px; padding: 14px; }
+  .ask h2 { margin: 0 0 10px; font-size: 1rem; }
+  .answer { line-height: 1.7; white-space: pre-wrap; font-size: .95rem; }
+  .cites { margin-top: 10px; font-size: .85rem; }
+  .cites a { color: var(--brand); text-decoration: none; display: block; padding: 2px 0; }
+  .cites a:hover { text-decoration: underline; }
+  .trending { margin-top: 30px; color: var(--muted); font-size: .8rem; }
+  .trending span { display: inline-block; margin: 3px 6px 3px 0; cursor: pointer;
+                   border: 1px dashed var(--border); border-radius: 999px; padding: 2px 10px; }
+  .trending span:hover { border-color: var(--brand); color: var(--brand); }
+  .empty { text-align: center; color: var(--muted); padding: 40px 0; }
+  .ke-drawer { margin-top: 8px; }
+  .ke-drawer summary { cursor: pointer; color: var(--muted); font-size: .78rem; user-select: none; }
+  .ke-drawer pre { white-space: pre-wrap; word-break: break-word; font-family: inherit;
+                   font-size: .85rem; line-height: 1.6; background: var(--bg);
+                   border: 1px solid var(--border); border-radius: 8px; padding: 10px; margin: 8px 0 0; }
+  .ke-relbar { margin-top: 8px; }
+  .ke-relbtn { cursor: pointer; color: var(--brand); font-size: .78rem; user-select: none; }
+  .ke-relbtn:hover { text-decoration: underline; }
+  .ke-rel a { display: block; color: var(--brand); text-decoration: none; font-size: .82rem; padding: 2px 0; }
+  .ke-rel a:hover { text-decoration: underline; }
+  .ke-rel .sim { color: var(--muted); font-size: .74rem; margin-right: 6px; }
+  .digest { background: var(--card); border: 1px solid var(--brand); border-left: 4px solid var(--brand);
+            border-radius: 12px; padding: 12px 14px; margin: 12px 0; }
+  .digest .tag { color: var(--brand); font-size: .75rem; font-weight: 700; margin-bottom: 4px; }
+  .digest .text { font-size: .95rem; line-height: 1.65; }
+  .digest a { color: var(--brand); font-size: .78rem; text-decoration: none; display: inline-block; margin-top: 6px; }
+  .trace { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0; }
+  .trace span { border: 1px solid var(--border); border-radius: 999px; padding: 1px 9px;
+                font-size: .72rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .trace span.hot { color: var(--brand); border-color: var(--brand); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>四库统一知识引擎</h1>
+  <div class="sub">BM25 + 向量混合检索 · 交叉编码器重排 · 引用溯源 —— <code>/search</code> <code>/ask</code> 的可视化前端</div>
+  <div class="chips" id="chips">统计加载中…</div>
+
+  <div class="bar">
+    <input id="q" type="search" placeholder="搜索全库：豆包 634 篇 + Obsidian + 资源库 + 找实习…" autofocus>
+    <select id="mode">
+      <option value="hybrid">混合 RRF</option>
+      <option value="bm25">仅 BM25</option>
+      <option value="vector">仅向量</option>
+    </select>
+    <select id="source">
+      <option value="">全部来源</option>
+      <option value="doubao">豆包库</option>
+      <option value="obsidian">Obsidian</option>
+      <option value="resources">资源库</option>
+      <option value="internship">找实习</option>
+    </select>
+    <select id="k"><option>5</option><option selected>8</option><option>15</option><option>30</option></select>
+  </div>
+  <div class="meta" id="meta"></div>
+  <div id="results"><div class="empty">输入问题开始检索，例如「数据备份的 3-2-1 方案是什么」</div></div>
+
+  <div class="ask">
+    <h2>提问（/ask · 未配置 LLM 时返回证据列表）</h2>
+    <div class="bar">
+      <input id="question" type="search" placeholder="例如：RAG 的五步流程是什么？">
+      <button onclick="doAsk()">问一问</button>
+    </div>
+    <div id="askOut"></div>
+  </div>
+
+  <div class="trending" id="trending"></div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const SOURCE_ZH = { doubao: '豆包库', obsidian: 'Obsidian', resources: '资源库', internship: '找实习' };
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function highlight(text, query) {
+  let html = esc(text);
+  const terms = [...new Set(query.split(/\s+/).filter(t => t.length > 1))].sort((a,b)=>b.length-a.length);
+  for (const t of terms) {
+    try { html = html.replace(new RegExp(esc(t).replace(/[.*+?^${}()|[\]\\]/g,'\\$&'), 'gi'), m => `<mark>${m}</mark>`); } catch {}
+  }
+  return html;
+}
+
+async function loadStats() {
+  try {
+    const s = await (await fetch('/stats')).json();
+    const items = Object.entries(s.per_source).map(([k, v]) => `${SOURCE_ZH[k] || k} ${v.docs} 篇`);
+    $('chips').innerHTML =
+      `<span class="chip">共 ${s.total_docs} 篇 · ${s.total_chunks} 块</span>` +
+      items.map(t => `<span class="chip">${t}</span>`).join('') +
+      (s.reranker ? `<span class="chip">重排: ${s.reranker}</span>` : '') +
+      `<span class="chip">缓存命中 ${Math.round((s.cache.hit_rate || 0) * 100)}%</span>`;
+  } catch { $('chips').textContent = '统计接口不可用'; }
+}
+
+let timer = null;
+$('q').addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(doSearch, 350); });
+$('mode').addEventListener('change', doSearch);
+$('source').addEventListener('change', doSearch);
+$('k').addEventListener('change', doSearch);
+
+async function doSearch() {
+  const q = $('q').value.trim();
+  if (!q) { $('results').innerHTML = '<div class="empty">输入问题开始检索</div>'; $('meta').textContent = ''; return; }
+  $('meta').textContent = '检索中…';
+  const url = `/search?q=${encodeURIComponent(q)}&mode=${$('mode').value}` +
+              `&source=${$('source').value}&k=${$('k').value}`;
+  try {
+    const r = await (await fetch(url)).json();
+    $('meta').textContent = `「${q}」${r.total} 条命中 · ${r.mode} · ${r.latency_ms} ms` + (r.cached ? ' · 缓存' : '');
+    let html = '';
+    // 检索管线可视化：两路召回 → 融合 → 加权 → MMR → 噪声
+    if (r.trace && r.trace.fused !== undefined) {
+      const t = r.trace;
+      html += `<div class="trace">` +
+        `<span>管线：</span>` +
+        `<span title="BM25 路召回">BM25 ${t.bm25_candidates}</span>` +
+        `<span title="向量路召回">向量 ${t.vector_candidates}</span>` +
+        `<span title="RRF 融合">融合 ${t.fused}</span>` +
+        `<span title="信噪比加权">加权 ${t.weighted ?? '-'}</span>` +
+        `<span title="MMR 多样性 λ">MMR λ=${t.mmr_lambda}</span>` +
+        `<span class="${t.noise_top > 0.3 ? 'hot' : ''}" title="top结果中转录占比">噪声 ${(t.noise_top * 100).toFixed(0)}%</span>` +
+        `</div>`;
+    }
+    // 本库直答卡（摘录式，无需 LLM）
+    if (r.digest) {
+      const d = r.digest;
+      html += `<div class="digest"><div class="tag">📖 本库直答 · 摘录自《${esc(d.title)}》</div>` +
+        `<div class="text">${highlight(d.text, q)}</div>` +
+        `<a href="${esc(d.url)}" target="_blank" rel="noopener">查看原文 ↗</a></div>`;
+    }
+    if (!r.results.length) {
+      if (!html) html = '<div class="empty">没有找到相关内容</div>';
+      $('results').innerHTML = html;
+      return;
+    }
+    html += r.results.map((h, i) => `
+      <div class="item">
+        <span class="rank">${i + 1}</span><a class="title" href="${esc(h.url || h.path)}" target="_blank" rel="noopener">${esc(h.doc_title)}</a>
+        <div class="badges">
+          <span class="badge">${SOURCE_ZH[h.source] || h.source}</span>
+          <span>${esc(h.category)}</span>
+          <span>score ${h.score}</span>
+          <span>w ${h.weight}</span>
+          <span>${h.channels.join(' + ')}</span>
+          ${h.channel_scores ? Object.entries(h.channel_scores).map(([c, v]) => `<span>${c}: ${Number(v).toFixed(3)}</span>`).join('') : ''}
+        </div>
+        <p class="snippet">${highlight(h.snippet, q)}</p>
+        <details class="ke-drawer"><summary>📄 原文上下文（引用抽屉）</summary><pre>${highlight(h.parent || h.text, q)}</pre></details>
+        <div class="ke-relbar"><span class="ke-relbtn" data-doc="${esc(h.doc_id)}" data-i="${i}">🔗 相关笔记</span></div>
+        <div class="ke-rel" id="rel-${i}"></div>
+      </div>`).join('');
+    $('results').innerHTML = html;
+  } catch (e) { $('meta').textContent = '检索失败：' + e; }
+}
+
+async function doAsk() {
+  const question = $('question').value.trim();
+  if (!question) return;
+  $('askOut').innerHTML = '<p class="snippet">思考中…</p>';
+  try {
+    const r = await (await fetch('/ask', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question, k: Number($('k').value) }),
+    })).json();
+    if (r.mode === 'retrieval-only' || r.mode === 'no-evidence') {
+      const rows = (r.evidence || []).map(ev => `
+        <a href="${esc(ev.url || ev.path)}" target="_blank" rel="noopener">[${ev.n}] ${esc(ev.title)} · ${esc(ev.snippet || '')}</a>`).join('');
+      $('askOut').innerHTML =
+        `<p class="snippet">未配置 LLM（KE_QA_MODEL），以下为检索证据（模式: ${r.mode}）：</p><div class="cites">${rows}</div>`;
+    } else {
+      const cites = (r.citations || []).map(c =>
+        `<a href="${esc(c.url || c.path)}" target="_blank" rel="noopener">[${c.n}] ${esc(c.title)}</a>`).join('');
+      $('askOut').innerHTML =
+        `<div class="answer">${esc(r.answer)}</div><div class="cites">${cites}</div>`;
+    }
+  } catch (e) { $('askOut').innerHTML = `<p class="snippet">失败：${esc(e)}</p>`; }
+}
+
+async function loadRelated(docId, idx) {
+  const box = document.getElementById('rel-' + idx);
+  if (!box) return;
+  if (box.dataset.loaded) { box.innerHTML = ''; box.dataset.loaded = ''; return; }
+  box.innerHTML = '<span class="sim">查找中…</span>';
+  try {
+    const r = await (await fetch(`/related?doc_id=${encodeURIComponent(docId)}&k=5`)).json();
+    box.innerHTML = r.related.length
+      ? r.related.map(x => `<a href="${esc(x.url || x.path)}" target="_blank" rel="noopener"><span class="sim">${(x.sim * 100).toFixed(0)}%</span>${esc(x.title)} <span class="sim">${SOURCE_ZH[x.source] || x.source}</span></a>`).join('')
+      : '<span class="sim">没有找到语义相近的笔记</span>';
+    box.dataset.loaded = '1';
+  } catch (e) { box.innerHTML = '<span class="sim">失败：' + esc(e) + '</span>'; }
+}
+
+// 结果卡内按钮用事件委托（列表每次重绘都会重建 DOM）
+$('results').addEventListener('click', (ev) => {
+  const btn = ev.target.closest('.ke-relbtn');
+  if (btn) loadRelated(btn.dataset.doc, btn.dataset.i);
+});
+
+async function loadTrending() {
+  // 用 DOM API 构建热点节点（textContent），杜绝存储型 XSS
+  try {
+    const t = await (await fetch('/stats/trending?days=30&limit=8')).json();
+    if (!t.items.length) return;
+    const box = $('trending');
+    box.textContent = '近期热点：';
+    for (const item of t.items) {
+      const el = document.createElement('span');
+      el.textContent = `${item.query} ×${item.n}`;
+      el.addEventListener('click', () => { $('q').value = item.query; doSearch(); });
+      box.appendChild(el);
+    }
+  } catch {}
+}
+
+loadStats(); loadTrending();
+</script>
+</body>
+</html>
