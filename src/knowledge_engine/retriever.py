@@ -65,6 +65,63 @@ class HybridRetriever:
         self._path_penalties = [
             (pat, float(w)) for pat, w in (settings.path_penalties or [])
         ]
+        self._title_tokens_cache: dict[str, set[str]] = {}
+        self._title_index: dict[str, set[str]] | None = None   # doc_id → 标题词集合
+        self._first_chunk_ids: dict[str, str] | None = None    # doc_id → 首块 id
+
+    def _ensure_title_index(self):
+        """标题通道的倒排原料：全库标题词集合 + 首块映射（懒加载，千级文档秒级）。"""
+        if self._title_index is None:
+            docs = self.store.all_docs()
+            self._title_index = {d["doc_id"]: self._title_tokens(d["title"]) for d in docs}
+            self._first_chunk_ids = self.store.first_chunk_ids()
+
+    def _title_channel(self, query_tokens: list[str]) -> dict[str, float]:
+        """标题精确匹配通道：标题覆盖查询词 ≥ title_cover 的文档，注入其首块。
+
+        解决"产出知识文档的调研会话转录 tf 碾压文档本身"——按标题找文档时，
+        标题命中率是 tf 无法竞争的硬信号。受 title_boost 总开关门控（=1.0 全关）。
+        """
+        if self.s.title_boost <= 1.0:
+            return {}
+        self._ensure_title_index()
+        qset = {t for t in query_tokens if len(t) > 1}
+        if not qset or not self._first_chunk_ids:
+            return {}
+        out: dict[str, float] = {}
+        for doc_id, ttoks in self._title_index.items():
+            if not ttoks:
+                continue
+            cover = len(qset & ttoks) / len(qset)
+            if cover >= self.s.title_cover:
+                cid = self._first_chunk_ids.get(doc_id)
+                if cid:
+                    out[cid] = round(cover, 3)
+        return out
+
+    def _title_tokens(self, title: str) -> set[str]:
+        from .bm25 import tokenize
+
+        cached = self._title_tokens_cache.get(title)
+        if cached is None:
+            cached = {t for t in tokenize(title) if len(t) > 1}
+            self._title_tokens_cache[title] = cached
+        return cached
+
+    def _title_boost(self, query_tokens: list[str], title: str) -> float:
+        """标题亲和度（BM25F-lite 字段加权）：查询词对文档标题的覆盖率达标即加权。
+
+        场景：产出知识文档的调研会话转录，任务语句在块内反复出现，BM25 tf 碾压
+        知识文档本身——但转录的标题是会话文件名，标题覆盖率为 0。覆盖率达标
+        （默认 ≥0.8）说明"用户在按标题找这篇文档"，是用户可解释的强信号。
+        """
+        if self.s.title_boost <= 1.0 or not query_tokens:
+            return 1.0
+        qset = {t for t in query_tokens if len(t) > 1}
+        if not qset:
+            return 1.0
+        cover = len(qset & self._title_tokens(title)) / len(qset)
+        return self.s.title_boost if cover >= self.s.title_cover else 1.0
 
     def reload(self):
         """索引重建后调用：从 store 重读 chunks 重建 BM25。"""
@@ -162,10 +219,17 @@ class HybridRetriever:
                                   "elapsed_ms": round((time.perf_counter() - t0) * 1000, 1)})
             return []
 
+        from .bm25 import tokenize as _tokenize
+
         if mode == "hybrid":
+            # 标题精确匹配通道（第三路）：按标题找文档时，标题命中率是 tf 无法
+            # 竞争的硬信号；注入融合阶段与 bm25/vector 同台 RRF
+            for cid, cov in self._title_channel(_tokenize(query)).items():
+                channels.setdefault(cid, {})["title"] = cov
+
             # RRF：score = Σ 1/(k + rank)，rank 从 1 起；只命中一路的结果天然靠后
             rrf: dict[str, float] = {}
-            for channel in ("bm25", "vector"):
+            for channel in ("title", "bm25", "vector"):
                 ranked = sorted(
                     ((cid, ch[channel]) for cid, ch in channels.items() if channel in ch),
                     key=lambda x: x[1], reverse=True,
@@ -179,14 +243,18 @@ class HybridRetriever:
                 key=lambda x: x[1], reverse=True,
             )
 
-        # 三层信噪比加权后重排：策划知识 > 过程性转录
-        rows = self.store.chunk_by_ids([cid for cid, _ in fused[: k * 4]])
+        # 三层信噪比加权 + 标题亲和度，然后重排：策划知识 > 过程性转录
+        from .bm25 import tokenize as _tokenize
+
+        qtokens_full = _tokenize(query)
+        rows = self.store.chunk_by_ids([cid for cid, _ in fused[: k * 8]])
         weighted: list[tuple[str, float, float]] = []
-        for cid, score in fused[: k * 4]:
+        for cid, score in fused[: k * 8]:
             row = rows.get(cid)
             if row is None:
                 continue
             w = self._weight_full(row.source, row.path, row.text)
+            w *= self._title_boost(qtokens_full, row.doc_title)
             weighted.append((cid, score * w, w))
         weighted.sort(key=lambda x: x[1], reverse=True)
 

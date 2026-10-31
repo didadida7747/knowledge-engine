@@ -37,6 +37,7 @@ def _engine_with(tmp_path, docs, **overrides) -> Engine:
         retrieve_top_k=10, final_top_k=6, path_penalties=overrides.pop("path_penalties", []),
         enable_register=overrides.pop("enable_register", False),
         mmr_lambda=overrides.pop("mmr_lambda", 1.0),
+        title_boost=overrides.pop("title_boost", 1.0),  # 默认关：单机制测试互不干扰
         **overrides,
     )
     e = Engine(settings=s, with_reranker=False)
@@ -96,6 +97,30 @@ def test_mmr_breaks_same_doc_flood(tmp_path):
     e_on = _engine_with(tmp_path / "on", [noisy, doc_a, doc_b], mmr_lambda=0.5)
     on = e_on.search("幽门螺杆菌", k=3, mode="hybrid")
     assert len({h.doc_id for h in on[:3]}) == 3, "MMR 应打散单篇霸榜"
+
+
+def test_title_channel_rescues_from_transcript_flood(tmp_path):
+    """标题通道（第三路）：调研转录 tf 碾压文档本身时，按标题找文档仍能命中。"""
+    curated = DocRecord(doc_id="d106", source="doubao", title="OpenAI 最新模型家族调研（原始资料）",
+                        category="前沿科技雷达", path="E:/x/openai.md", url="", updated_at="",
+                        text="OpenAI 模型家族概览：GPT 系列与 o 系列的定位差异。")
+    transcript = DocRecord(doc_id="obs:research", source="obsidian", title="2026-10-09_调研会话_session_",
+                           category="工作流",
+                           path=r"D:\vault\随手笔记\调研.md", url="", updated_at="",
+                           text="你是调研员。请用 WebSearch 调研 OpenAI 最新模型家族。"
+                                "OpenAI 最新模型家族调研任务：OpenAI 最新模型家族调研要点。" * 10)
+    # 标题通道开：策划文档必须进前 2（转录会话的标题本身也含查询词，排第 1 属合理双命中）
+    e_on = _engine_with(tmp_path / "on", [curated, transcript], title_boost=1.5)
+    hits = e_on.search("OpenAI 最新模型家族调研", k=2, mode="hybrid")
+    top2 = {h.doc_id for h in hits[:2]}
+    assert "d106" in top2, "标题命中应把策划文档带进前 2"
+    d106_hit = next(h for h in hits if h.doc_id == "d106")
+    assert "title" in d106_hit.channels
+
+    # 标题通道关：tf 碾压下转录霸榜（证明通道确实在起作用）
+    e_off = _engine_with(tmp_path / "off", [curated, transcript], title_boost=1.0)
+    top_off = e_off.search("OpenAI 最新模型家族调研", k=1, mode="hybrid")[0]
+    assert top_off.doc_id == "obs:research"
 
 
 def test_source_weights_apply(tmp_path):

@@ -91,6 +91,10 @@ class Settings(BaseSettings):
     ]
     enable_register: bool = True   # L3 语域打分开关
     register_alpha: float = 0.7    # 语域降权强度：weight ×= 1 - alpha × register_score
+    # 标题亲和度（BM25F-lite 字段加权）：查询词对文档标题覆盖率 ≥ title_cover 时
+    # weight ×= title_boost。救"产出文档的调研会话转录 tf 碾压文档本身"的场景
+    title_boost: float = 1.5
+    title_cover: float = 0.8
     # MMR 多样性重排（Carbonell & Goldstein 1998）：λ=1 关闭；
     # 同时抑制"转写挤占"与"top-N 全是同一篇的相邻块"
     mmr_lambda: float = 0.7

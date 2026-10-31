@@ -190,6 +190,12 @@ class Store:
             ).fetchone()
         return (r["text"] if r else "")[:limit]
 
+    def first_chunk_ids(self) -> dict[str, str]:
+        """每个文档的首块 chunk_id（seq=0），标题通道注入候选池用。"""
+        with self._read() as conn:
+            rows = conn.execute("SELECT doc_id, chunk_id FROM chunks WHERE seq=0").fetchall()
+        return {r["doc_id"]: r["chunk_id"] for r in rows}
+
     def seed_text(self, doc_id: str, limit: int = 1200) -> str:
         """文档的向量代表块：前 5 块中最长的（首块常是元信息头，主题信号弱）。"""
         with self._read() as conn:
