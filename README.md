@@ -157,7 +157,10 @@ MRR +18%，全部是配置与算法层改动，索引零重建；②交叉编码
 噪声列（top-5 中 weight<1 的占比）是**降权覆盖率**诊断而非错误率——语域打分铺开后
 更多带轻微对话特征的文章也会被标记，质量真值以 Recall/MRR/nDCG 为准。
 
-复现：`.venv\Scripts\python.exe -X utf8 -m knowledge_engine eval`（`--gate` 挂质量门禁）
+复现：`.venv\Scripts\python.exe -X utf8 -m knowledge_engine eval`（`--gate` 挂质量门禁，门禁只看默认策略）。
+独立验证：`eval/golden_set_heldout.json`（18 题 held-out 初稿，**待人工复核**，基线独立存储）。首轮基线：混合 MRR@10=0.444（优于 BM25 0.394 / 向量 0.352）；重排再次垫底（0.237、噪声 0.856，第三次独立证实其为噪声放大器）；
+`ke eval --golden eval/golden_set_heldout.json` 跑 held-out。未命中归因：
+`python -m knowledge_engine.eval_misses` → `eval/miss_analysis.md`。
 
 ## 接入 VitePress 知识站
 

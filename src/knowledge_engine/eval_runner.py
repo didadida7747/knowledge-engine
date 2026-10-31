@@ -140,7 +140,11 @@ def run_eval(golden_path: str | None = None, out_path: str | None = None, gate: 
     out.write_text("\n".join(lines) + "\n", encoding="utf-8")
     for m in results:
         results[m].pop("_ranks")
-    last_run = out.parent / "last_run.json"
+    # last_run 与 golden 一一对应：heldout 的结果绝不覆盖 dev 集的门禁基线
+    if golden_file.stem == "golden_set":
+        last_run = out.parent / "last_run.json"
+    else:
+        last_run = out.parent / f"last_run_{golden_file.stem}.json"
 
     # 质量门禁：只比较【默认策略 hybrid】的 MRR——取四策略最大值会掩盖默认策略的回退
     if gate and last_run.exists():

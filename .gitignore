@@ -7,3 +7,6 @@ __pycache__/
 *.egg-info/
 public/knowledge-index.json
 .env
+logs/
+eval/miss_analysis.md
+eval/last_run*

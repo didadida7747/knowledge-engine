@@ -1,0 +1,24 @@
+{
+  "_说明": "held-out 评测集初稿：18 题选自未参与任何调参的文档，问法刻意偏离标题关键词。标注状态：待人工复核（复核通过前不计入对外指标）。",
+  "_用法": "ke eval --golden eval/golden_set_heldout.json（基线独立写入 last_run_golden_set_heldout.json，不污染 dev 门禁）",
+  "cases": [
+    {"qid": "h01", "question": "怎么在学业上既守住底线又学会自学？", "expect_doc_ids": ["d155"], "tag": "heldout/语义"},
+    {"qid": "h02", "question": "有没有一次完整的职业方向决策案例可以参考？", "expect_doc_ids": ["d097"], "tag": "heldout/语义"},
+    {"qid": "h03", "question": "想补管理与商业方面的跨学科知识看什么？", "expect_doc_ids": ["d596"], "tag": "heldout/语义"},
+    {"qid": "h04", "question": "哲学入门应该从哪份资源清单开始？", "expect_doc_ids": ["d591"], "tag": "heldout/语义"},
+    {"qid": "h05", "question": "脑科学与医学交叉方向有什么学习资料？", "expect_doc_ids": ["d580"], "tag": "heldout/语义"},
+    {"qid": "h06", "question": "设计和建筑领域的跨学科资源库里有吗？", "expect_doc_ids": ["d597"], "tag": "heldout/语义"},
+    {"qid": "h07", "question": "学电信工程值得跟哪些 B 站 UP 主和公开课？", "expect_doc_ids": ["d600"], "tag": "heldout/语义"},
+    {"qid": "h08", "question": "这套工具链对西电电子信息大二学生到底有多大价值？", "expect_doc_ids": ["d051"], "tag": "heldout/语义"},
+    {"qid": "h09", "question": "怎么让 Agent 自己闭环跑审查和 CI，人不在场也安全？", "expect_doc_ids": ["d048"], "tag": "heldout/语义"},
+    {"qid": "h10", "question": "有没有按场景分好类的好用脚本推荐？", "expect_doc_ids": ["d060"], "tag": "heldout/语义"},
+    {"qid": "h11", "question": "用 AI 工具时安全与合规的边界在哪？", "expect_doc_ids": ["d061"], "tag": "heldout/语义"},
+    {"qid": "h12", "question": "个人智能体有哪些实战工作流和玩法案例？", "expect_doc_ids": ["d565"], "tag": "heldout/语义"},
+    {"qid": "h13", "question": "Hermes Agent 的安装配置教程在哪？", "expect_doc_ids": ["d554"], "tag": "heldout/关键词"},
+    {"qid": "h14", "question": "科协暑培讲 Coding Agent 的是哪一讲？", "expect_doc_ids": ["d297"], "tag": "heldout/关键词"},
+    {"qid": "h15", "question": "OMOR 分享的完整转写在哪能看到？", "expect_doc_ids": ["d247"], "tag": "heldout/关键词"},
+    {"qid": "h16", "question": "上科大 SI100+ 开营课讲了什么生存指南？", "expect_doc_ids": ["d227"], "tag": "heldout/关键词"},
+    {"qid": "h17", "question": "每天看的科技视野简报模板长什么样？", "expect_doc_ids": ["d148"], "tag": "heldout/关键词"},
+    {"qid": "h18", "question": "想读点古诗词，有哪些在线诗词网站和数据库？", "expect_doc_ids": ["d186"], "tag": "heldout/语义"}
+  ]
+}
