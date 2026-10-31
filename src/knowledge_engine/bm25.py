@@ -1,6 +1,8 @@
 """BM25 关键词检索路（jieba 搜索引擎模式分词 + rank_bm25）。"""
 from __future__ import annotations
 
+import re
+
 import jieba
 from rank_bm25 import BM25Okapi
 
@@ -9,7 +11,7 @@ _jieba_ready = False
 
 
 def tokenize(text: str) -> list[str]:
-    """搜索引擎模式分词，过滤空白与单字符标点。"""
+    """搜索引擎模式分词，过滤空白与无字母/汉字的纯标点碎片（如 3-2-1 切出的 -）。"""
     global _jieba_ready
     if not _jieba_ready:
         import os
@@ -18,11 +20,12 @@ def tokenize(text: str) -> list[str]:
         if os.path.exists(dict_path):
             jieba.load_userdict(dict_path)
         _jieba_ready = True
-    return [
-        t.strip().lower()
-        for t in jieba.cut_for_search(text)
-        if t.strip() and not t.isspace()
-    ]
+    out = []
+    for t in jieba.cut_for_search(text):
+        t = t.strip().lower()
+        if t and not t.isspace() and re.search(r"[\w\u4e00-\u9fff]", t):
+            out.append(t)
+    return out
 
 
 class BM25Index:

@@ -2,6 +2,10 @@
 
 策略：先按 Markdown 标题切成 section，section 顺序打包到 chunk_size；
 超长 section 用带 overlap 的滑动窗口，窗口边界优先落在句末（。！？.!?\n）。
+
+v2（标题上下文头）：每个块前缀「文档标题｜小节标题」——标题即内容的查询
+（如"数据备份 3-2-1 方案"）此前在纯正文索引里搜不到，被引用了标题的转录打败。
+CHUNKER_VERSION 进入索引指纹：分块代码变更必须触发重嵌，否则新旧块混存。
 """
 from __future__ import annotations
 
@@ -9,6 +13,8 @@ import re
 from dataclasses import dataclass
 
 from .schemas import DocRecord
+
+CHUNKER_VERSION = "v2-title-header"
 
 _HEADING = re.compile(r"^(#{1,6})[ \t]+([^\n]*)", re.M)
 _SENT_END = "。！？!?\n"
@@ -81,8 +87,10 @@ def chunk_doc(doc: DocRecord, params: ChunkParams) -> list[str]:
 
     for head, body in _split_sections(doc.text):
         for piece in _window(body, params.size, params.overlap):
-            # 标题作为锚点：长节滑窗后每个窗口都保留所属标题，利于检索
-            piece = f"{head}\n{piece}".strip() if head else piece
+            # 上下文头：文档标题 + 小节标题锚点。长节滑窗后每个窗口都保留归属，
+            # 标题进块文本使"标题即内容"的查询可被 BM25/向量命中
+            prefix = "｜".join(x for x in (doc.title, head) if x)
+            piece = f"{prefix}\n{piece}".strip() if prefix else piece
             if buf_len + len(piece) <= params.size or buf_len < params.min_chars:
                 buf.append(piece)
                 buf_len += len(piece) + 1

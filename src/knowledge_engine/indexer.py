@@ -18,7 +18,7 @@ from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 
-from .chunker import ChunkParams, chunk_doc
+from .chunker import CHUNKER_VERSION, ChunkParams, chunk_doc
 from .config import Settings
 from .loaders import load_all
 from .schemas import DocRecord
@@ -67,7 +67,8 @@ def _fingerprint(s: Settings) -> str:
     effective_model = s.embed_model
     if (s.embedding_provider or "").lower() == "openai":
         effective_model = s.openai_embed_model  # 实际生效的模型，防止混用向量空间
-    return f"{chunk_params(s).fingerprint()}|{effective_model}|{s.embedding_provider}"
+    # CHUNKER_VERSION：分块代码变更（如加标题头）必须使指纹失效，强制重嵌
+    return f"{CHUNKER_VERSION}|{chunk_params(s).fingerprint()}|{effective_model}|{s.embedding_provider}"
 
 
 def _embed_rows(rows, chroma: VectorStore, embedder: EmbeddingProvider, batch: int = 64):
