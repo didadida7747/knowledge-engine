@@ -210,12 +210,15 @@ class HybridRetriever:
 
         if self.reranker and hits:
             t1 = time.perf_counter()
-            scores = self.reranker.rerank(query, [h.text for h in hits])
-            for h, sc in zip(hits, scores):
+            # 只精排融合后前 N 条（rerank_top_n），其余保持融合序——
+            # 24 候选 × 512 token 曾贡献重排 P50 的大头
+            head, tail = hits[: self.s.rerank_top_n], hits[self.s.rerank_top_n:]
+            scores = self.reranker.rerank(query, [h.text for h in head])
+            for h, sc in zip(head, scores):
                 h.score = round(sc, 4)
                 h.channels = h.channels + ["rerank"]
-            hits.sort(key=lambda h: h.score, reverse=True)
-            log.debug("rerank %d candidates in %.0fms", len(hits), (time.perf_counter() - t1) * 1000)
+            hits = sorted(head, key=lambda h: h.score, reverse=True) + tail
+            log.debug("rerank %d candidates in %.0fms", len(head), (time.perf_counter() - t1) * 1000)
 
         hits = hits[:k]
         # small-to-big（借鉴 LlamaIndex parent-document）：检索匹配小块，

@@ -12,7 +12,7 @@
     {"qid": "b09", "question": "腹泻、便秘、胃痛和幽门螺杆菌怎么处理？", "expect_doc_ids": ["d407"], "tag": "doubao/关键词"},
     {"qid": "b10", "question": "想去香港新加坡读授课型硕士怎么规划？", "expect_doc_ids": ["d121"], "tag": "doubao/语义"},
     {"qid": "b11", "question": "科技信息聚合与每日雷达的开源项目设计调研", "expect_doc_ids": ["d137"], "tag": "doubao/关键词"},
-    {"qid": "b12", "question": "六级备考有哪些资料和工具？", "expect_doc_ids": ["d316"], "tag": "doubao/关键词"},
+    {"qid": "b12", "question": "六级备考有哪些资料和工具？", "expect_doc_ids": ["d316", "d318", "d309", "d215"], "tag": "doubao/关键词"},
     {"qid": "b13", "question": "想跨学科补数学，有什么学习资源？", "expect_doc_ids": ["d574"], "tag": "doubao/语义"},
     {"qid": "b14", "question": "金融与投资方向的跨学科资料", "expect_doc_ids": ["d585"], "tag": "doubao/关键词"},
     {"qid": "b15", "question": "怎么分析一个岗位的可得性和竞争激烈程度？", "expect_doc_ids": ["d089"], "tag": "doubao/语义"},

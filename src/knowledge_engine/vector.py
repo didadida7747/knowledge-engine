@@ -125,8 +125,8 @@ def make_reranker(s: Settings):
     try:
         from .rerank import OnnxCrossEncoder
 
-        r = OnnxCrossEncoder(s.rerank_model)
-        log.info("reranker 就绪: %s", s.rerank_model)
+        r = OnnxCrossEncoder(s.rerank_model, max_length=s.rerank_max_length)
+        log.info("reranker 就绪: %s (max_length=%d)", s.rerank_model, s.rerank_max_length)
         return r
     except Exception as e:  # 模型下载失败等，退化为无重排
         log.warning("reranker 初始化失败，已禁用重排: %s", e)

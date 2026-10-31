@@ -74,8 +74,12 @@ class Settings(BaseSettings):
     semantic_threshold: float = 0.97
     enable_rerank: bool = False    # 交叉编码器重排：默认关！实测在本语料上
     # 拉低 MRR（0.283→0.254）且 P50 延迟 509ms→6.2s（见 eval/report.md），
-    # 保留为可选开关，供更强模型/更小候选池时启用
+    # 保留为可选开关，供更强模型/更小候选池时启用。
+    # v2 块（标题头）上重排质量转正（dev MRR 0.779），但 24 候选×512 token 太慢；
+    # 以下两项控制重排成本：候选数与每对最大 token 长度
     rerank_model: str = "Xenova/bge-reranker-base"  # ONNX 版（huggingface_hub 拉取）
+    rerank_top_n: int = 10         # 只精排融合后前 N 条（原 24 条是延迟元凶）
+    rerank_max_length: int = 384   # 交叉编码器输入截断（512→384，标题头在前已含关键信息）
 
     # ---- 信噪比治理（三层）----
     # 现实：78k 块中 94% 来自 Obsidian，其中大量是 AI 聊天转写，会淹没策划过的知识文档。
