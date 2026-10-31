@@ -1,0 +1,23 @@
+{
+  "_说明": "鲁棒性评测集（离线可测两部分）。typo：dev 集问题的错别字变体，期望同族文档，测检索鲁棒性；abstain：语料中不存在对应答案的话题，测拒答可行性——实测结论：bge 向量余弦对库外/库内不可分（0.49-0.65 vs 0.51-0.77），相似度阈值拒答不可行，拒答需 LLM judge（见 eval/robustness.md）。",
+  "typo_cases": [
+    {"qid": "t01", "question": "数据被份的 3-2-1 方案是什么", "expect_doc_ids": ["d430", "d448"], "src": "doubao/安全与反诈"},
+    {"qid": "t02", "question": "幽门罗杆菌怎么办", "expect_doc_ids": ["d407"], "src": "doubao/健康"},
+    {"qid": "t03", "question": "WSL2 加 Unbuntu 的 Linux 从零到实战学习指南", "expect_doc_ids": ["d064", "d081", "d626"], "src": "doubao/工具链"},
+    {"qid": "t04", "question": "六级备孝有哪些资料和工具", "expect_doc_ids": ["d316", "d318", "d309", "d215"], "src": "doubao/学业"},
+    {"qid": "t05", "question": "简历些作有什么指南", "expect_title_sub": "简历写作指南", "src": "internship"},
+    {"qid": "t06", "question": "跨学料补数学，有什么学习资源", "expect_doc_ids": ["d574", "d623", "d572"], "src": "doubao/跨学科"},
+    {"qid": "t07", "question": "怎么用学生优惠装修 Gemini Pro", "expect_doc_ids": ["d332", "d328"], "src": "doubao/优惠"},
+    {"qid": "t08", "question": "咖啡银中毒怎么急救", "expect_doc_ids": ["d407"], "src": "doubao/健康（原文：食物中毒）"}
+  ],
+  "abstain_cases": [
+    {"qid": "a01", "question": "法语学习计划怎么制定", "note": "真库外"},
+    {"qid": "a02", "question": "原神深渊攻略", "note": "真库外"},
+    {"qid": "a03", "question": "瑜伽入门体式教学", "note": "近邻：健身指南存在，瑜伽本身不存在"},
+    {"qid": "a04", "question": "猫咪驱虫多久一次", "note": "分词压力题：驱虫 vs 库内爬虫"},
+    {"qid": "a05", "question": "吉他指弹入门教程", "note": "真库外"},
+    {"qid": "a06", "question": "蛋糕烘焙配方", "note": "真库外"},
+    {"qid": "a07", "question": "马拉松备赛计划", "note": "真库外"},
+    {"qid": "a08", "question": "摄影构图技巧", "note": "待核：top1 需在报告中展示"}
+  ]
+}

@@ -170,6 +170,7 @@ MRR +18%，全部是配置与算法层改动，索引零重建；②交叉编码
 独立验证：`eval/golden_set_heldout.json`（18 题 held-out 初稿，**待人工复核**，基线独立存储）。首轮基线：混合 MRR@10=0.444（优于 BM25 0.394 / 向量 0.352）；重排再次垫底（0.237、噪声 0.856，第三次独立证实其为噪声放大器）；
 `ke eval --golden eval/golden_set_heldout.json` 跑 held-out。未命中归因：
 `python -m knowledge_engine.eval_misses` → `eval/miss_analysis.md`。
+鲁棒性：`python -m knowledge_engine.eval_robustness` → 错别字 Hit@5 0.750、拒答阈值不可行的实测证据（`eval/robustness.md`）。
 
 ## 接入 VitePress 知识站
 
