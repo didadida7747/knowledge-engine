@@ -253,7 +253,7 @@ class HybridRetriever:
                 "register": self.s.enable_register,
                 "returned": len(hits),
                 "noise_top": round(
-                    sum(1 for h in top if h.weight < 0.999) / max(len(top), 1), 3),
+                    sum(1 for h in top if h.weight < 0.8) / max(len(top), 1), 3),  # <0.8 才算显著降权
                 "elapsed_ms": elapsed,
             })
         log.debug("search(%s) %d hits in %.0fms", mode, len(hits), (time.perf_counter() - t0) * 1000)

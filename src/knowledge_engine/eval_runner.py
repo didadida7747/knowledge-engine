@@ -54,11 +54,14 @@ def _metrics(ranks: list[int], k: int) -> dict:
 
 
 def _noise_ratio(hits, limit: int = 5) -> float:
-    """top-N 中被信噪比权重降权（weight<1）的结果占比——转写淹没策划知识的诊断指标。"""
+    """top-N 中被显著降权（weight<0.8）的结果占比——转写淹没策划知识的诊断指标。
+
+    阈值 0.8：语域/路径的轻微标记（w≈0.95+）不算噪声，只统计实质性降权。
+    """
     top = hits[:limit]
     if not top:
         return 0.0
-    return sum(1 for h in top if h.weight < 0.999) / len(top)
+    return sum(1 for h in top if h.weight < 0.8) / len(top)
 
 
 def run_eval(golden_path: str | None = None, out_path: str | None = None, gate: bool = False):

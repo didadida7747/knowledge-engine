@@ -1,0 +1,605 @@
+{
+  "_说明": "held-out 扩容候选：确定性抽样 + 标题派生模板，仅是候选——人工改写问法、剔除歧义、补同族文档后，移入 golden_set_heldout.json 才计入指标。",
+  "cases": [
+    {
+      "qid": "c01",
+      "question": "「西电成长资料库 · 总索引（README）」相关的文档放在哪里？",
+      "expect_doc_ids": [
+        "d001"
+      ],
+      "source_hint": "doubao",
+      "title_hint": "西电成长资料库 · 总索引（README）",
+      "tag": "candidates/标题派生-待人工改写复核"
+    },
+    {
+      "qid": "c02",
+      "question": "帮我找一下 招聘时间线（大二版 · 含每周行动清单） 方面的内容",
+      "expect_doc_ids": [
+        "internship:0799239dc4"
+      ],
+      "source_hint": "internship",
+      "title_hint": "招聘时间线（大二版 · 含每周行动清单）",
+      "tag": "candidates/标题派生-待人工改写复核"
+    },
+    {
+      "qid": "c03",
+      "question": "有没有关于「本对话提示词复盘（2026-10-25）」的资料？",
+      "expect_doc_ids": [
+        "obsidian:0031486a25"
+      ],
+      "source_hint": "obsidian",
+      "title_hint": "本对话提示词复盘（2026-10-25）",
+      "tag": "candidates/标题派生-待人工改写复核"
+    },
+    {
+      "qid": "c04",
+      "question": "「活动与圈层入口（把自己放进人流里）」相关的文档放在哪里？",
+      "expect_doc_ids": [
+        "resources:054b1fde4a"
+      ],
+      "source_hint": "resources",
+      "title_hint": "活动与圈层入口（把自己放进人流里）",
+      "tag": "candidates/标题派生-待人工改写复核"
+    },
+    {
+      "qid": "c05",
+      "question": "帮我找一下 电脑使用与工具链 方面的内容",
+      "expect_doc_ids": [
+        "d002"
+      ],
+      "source_hint": "doubao",
+      "title_hint": "01 · 电脑使用与工具链",
+      "tag": "candidates/标题派生-待人工改写复核"
+    },
+    {
+      "qid": "c06",
+      "question": "有没有关于「Requirements Document」的资料？",
+      "expect_doc_ids": [
+        "internship:0dab59d695"
+      ],
+      "source_hint": "internship",
+      "title_hint": "Requirements Document",
+      "tag": "candidates/标题派生-待人工改写复核"
+    },
+    {
+      "qid": "c07",
+      "question": "「电路分析基础-卷子组6-独立解答」相关的文档放在哪里？",
+      "expect_doc_ids": [
+        "obsidian:00ee480666"
+      ],
+      "source_hint": "obsidian",
+      "title_hint": "电路分析基础-卷子组6-独立解答",
+      "tag": "candidates/标题派生-待人工改写复核"
+    },
+    {
+      "qid": "c08",
+      "question": "帮我找一下 B站 / 抖音 / 小红书 / 公众号（同一个算法，三种用法） 方面的内容",
+      "expect_doc_ids": [
+        "resources:0b81853d8b"
+      ],
+      "source_hint": "resources",
+      "title_hint": "B站 / 抖音 / 小红书 / 公众号（同一个算法，三种用法）",
+      "tag": "candidates/标题派生-待人工改写复核"
+    },
+    {
+      "qid": "c09",
+      "question": "有没有关于「AI 日常工具与提示词手册（非编程向，截至 2026-10）」的资料？",
+      "expect_doc_ids": [
+        "d003"
+      ],
+      "source_hint": "doubao",
+      "title_hint": "AI 日常工具与提示词手册（非编程向，截至 2026-10）",
+      "tag": "candidates/标题派生-待人工改写复核"
+    },
+    {
+      "qid": "c10",
+      "question": "「GitHub 仓库清单（大模型开发方向）」相关的文档放在哪里？",
+      "expect_doc_ids": [
+        "internship:1c3c4ad5f6"
+      ],
+      "source_hint": "internship",
+      "title_hint": "GitHub 仓库清单（大模型开发方向）",
+      "tag": "candidates/标题派生-待人工改写复核"
+    },
+    {
+      "qid": "c11",
+      "question": "帮我找一下 阿酥式简历包装法与反噬警示 方面的内容",
+      "expect_doc_ids": [
+        "obsidian:0103b193b7"
+      ],
+      "source_hint": "obsidian",
+      "title_hint": "阿酥式简历包装法与反噬警示",
+      "tag": "candidates/标题派生-待人工改写复核"
+    },
+    {
+      "qid": "c12",
+      "question": "有没有关于「GitHub 仓库清单（AI学习 + 求职向，真实核实版）」的资料？",
+      "expect_doc_ids": [
+        "resources:18504742e9"
+      ],
+      "source_hint": "resources",
+      "title_hint": "GitHub 仓库清单（AI学习 + 求职向，真实核实版）",
+      "tag": "candidates/标题派生-待人工改写复核"
+    },
+    {
+      "qid": "c13",
+      "question": "「拯救者 Y7000P 高阶使用完全指南」相关的文档放在哪里？",
+      "expect_doc_ids": [
+        "d004"
+      ],
+      "source_hint": "doubao",
+      "title_hint": "拯救者 Y7000P 高阶使用完全指南",
+      "tag": "candidates/标题派生-待人工改写复核"
+    },
+    {
+      "qid": "c14",
+      "question": "帮我找一下 实战项目与算力 方面的内容",
+      "expect_doc_ids": [
+        "internship:1d8fd92aeb"
+      ],
+      "source_hint": "internship",
+      "title_hint": "实战项目与算力",
+      "tag": "candidates/标题派生-待人工改写复核"
+    },
+    {
+      "qid": "c15",
+      "question": "有没有关于「更新 omp」的资料？",
+      "expect_doc_ids": [
+        "obsidian:012882bf99"
+      ],
+      "source_hint": "obsidian",
+      "title_hint": "更新 omp",
+      "tag": "candidates/标题派生-待人工改写复核"
+    },
+    {
+      "qid": "c16",
+      "question": "「作品集与个人品牌（让机会找得到你）」相关的文档放在哪里？",
+      "expect_doc_ids": [
+        "resources:19bdb57b3d"
+      ],
+      "source_hint": "resources",
+      "title_hint": "作品集与个人品牌（让机会找得到你）",
+      "tag": "candidates/标题派生-待人工改写复核"
+    },
+    {
+      "qid": "c17",
+      "question": "帮我找一下 联想拯救者电脑保养手册 方面的内容",
+      "expect_doc_ids": [
+        "d005"
+      ],
+      "source_hint": "doubao",
+      "title_hint": "联想拯救者电脑保养手册",
+      "tag": "candidates/标题派生-待人工改写复核"
+    },
+    {
+      "qid": "c18",
+      "question": "有没有关于「后端简历范例与写法（Java/Go/Python，辅助投递方向）」的资料？",
+      "expect_doc_ids": [
+        "internship:1f57faacde"
+      ],
+      "source_hint": "internship",
+      "title_hint": "后端简历范例与写法（Java/Go/Python，辅助投递方向）",
+      "tag": "candidates/标题派生-待人工改写复核"
+    },
+    {
+      "qid": "c19",
+      "question": "「# Files mentioned by the user- ## 85687aa082b7d2ccc3f5791bad91f8ce.jpg- D-微信-微信聊天记录-xwechat_files-wxid_v4xke2i2cbgz22_0」相关的文档放在哪里？",
+      "expect_doc_ids": [
+        "obsidian:019618d8a1"
+      ],
+      "source_hint": "obsidian",
+      "title_hint": "# Files mentioned by the user- ## 85687aa082b7d2ccc3f5791bad91f8ce.jpg- D-微信-微信聊天记录-xwechat_files-wxid_v4xke2i2cbgz22_0",
+      "tag": "candidates/标题派生-待人工改写复核"
+    },
+    {
+      "qid": "c20",
+      "question": "帮我找一下 社会化必修清单（12周训练营版） 方面的内容",
+      "expect_doc_ids": [
+        "resources:32033f2cde"
+      ],
+      "source_hint": "resources",
+      "title_hint": "社会化必修清单（12周训练营版）",
+      "tag": "candidates/标题派生-待人工改写复核"
+    },
+    {
+      "qid": "c21",
+      "question": "有没有关于「AI 编程工具选择指南」的资料？",
+      "expect_doc_ids": [
+        "d006"
+      ],
+      "source_hint": "doubao",
+      "title_hint": "AI 编程工具选择指南",
+      "tag": "candidates/标题派生-待人工改写复核"
+    },
+    {
+      "qid": "c22",
+      "question": "「单科复盘：{{科目}}」相关的文档放在哪里？",
+      "expect_doc_ids": [
+        "obsidian:01b6d6b697"
+      ],
+      "source_hint": "obsidian",
+      "title_hint": "单科复盘：{{科目}}",
+      "tag": "candidates/标题派生-待人工改写复核"
+    },
+    {
+      "qid": "c23",
+      "question": "帮我找一下 Codex 学习资料库 方面的内容",
+      "expect_doc_ids": [
+        "d007"
+      ],
+      "source_hint": "doubao",
+      "title_hint": "Codex 学习资料库",
+      "tag": "candidates/标题派生-待人工改写复核"
+    },
+    {
+      "qid": "c24",
+      "question": "有没有关于「考场策略与一页速记」的资料？",
+      "expect_doc_ids": [
+        "obsidian:01e43b55f3"
+      ],
+      "source_hint": "obsidian",
+      "title_hint": "10 考场策略与一页速记",
+      "tag": "candidates/标题派生-待人工改写复核"
+    },
+    {
+      "qid": "c25",
+      "question": "「分钟快速上手」相关的文档放在哪里？",
+      "expect_doc_ids": [
+        "d008"
+      ],
+      "source_hint": "doubao",
+      "title_hint": "30 分钟快速上手",
+      "tag": "candidates/标题派生-待人工改写复核"
+    },
+    {
+      "qid": "c26",
+      "question": "帮我找一下 # Files mentioned by the user- ## # DQN 学习复盘与明日计划 日期：2026-07-22 ## 一、今日学习内容 今天进入 DQN 学习的收尾与巩固阶段，重点不是继续扩展新算法，而是把 C…- C-U 方面的内容",
+      "expect_doc_ids": [
+        "obsidian:02724faa9e"
+      ],
+      "source_hint": "obsidian",
+      "title_hint": "# Files mentioned by the user- ## # DQN 学习复盘与明日计划 日期：2026-07-22 ## 一、今日学习内容 今天进入 DQN 学习的收尾与巩固阶段，重点不是继续扩展新算法，而是把 C…- C-U",
+      "tag": "candidates/标题派生-待人工改写复核"
+    },
+    {
+      "qid": "c27",
+      "question": "有没有关于「第一周路线」的资料？",
+      "expect_doc_ids": [
+        "d009"
+      ],
+      "source_hint": "doubao",
+      "title_hint": "第一周路线",
+      "tag": "candidates/标题派生-待人工改写复核"
+    },
+    {
+      "qid": "c28",
+      "question": "「有没有暴露终端或文件操作工具」相关的文档放在哪里？",
+      "expect_doc_ids": [
+        "obsidian:02af58c83d"
+      ],
+      "source_hint": "obsidian",
+      "title_hint": "有没有暴露终端或文件操作工具",
+      "tag": "candidates/标题派生-待人工改写复核"
+    },
+    {
+      "qid": "c29",
+      "question": "帮我找一下 Codex 日常任务操作系统 方面的内容",
+      "expect_doc_ids": [
+        "d010"
+      ],
+      "source_hint": "doubao",
+      "title_hint": "Codex 日常任务操作系统",
+      "tag": "candidates/标题派生-待人工改写复核"
+    },
+    {
+      "qid": "c30",
+      "question": "有没有关于「httpx_aiohttp (vendored)」的资料？",
+      "expect_doc_ids": [
+        "obsidian:02c1b8f04d"
+      ],
+      "source_hint": "obsidian",
+      "title_hint": "httpx_aiohttp (vendored)",
+      "tag": "candidates/标题派生-待人工改写复核"
+    },
+    {
+      "qid": "c31",
+      "question": "「常用提示词模板」相关的文档放在哪里？",
+      "expect_doc_ids": [
+        "d011"
+      ],
+      "source_hint": "doubao",
+      "title_hint": "常用提示词模板",
+      "tag": "candidates/标题派生-待人工改写复核"
+    },
+    {
+      "qid": "c32",
+      "question": "帮我找一下 Codex CLI 命令速查 方面的内容",
+      "expect_doc_ids": [
+        "d012"
+      ],
+      "source_hint": "doubao",
+      "title_hint": "Codex CLI 命令速查",
+      "tag": "candidates/标题派生-待人工改写复核"
+    },
+    {
+      "qid": "c33",
+      "question": "有没有关于「进阶能力地图」的资料？",
+      "expect_doc_ids": [
+        "d013"
+      ],
+      "source_hint": "doubao",
+      "title_hint": "进阶能力地图",
+      "tag": "candidates/标题派生-待人工改写复核"
+    },
+    {
+      "qid": "c34",
+      "question": "「练习阶梯」相关的文档放在哪里？",
+      "expect_doc_ids": [
+        "d014"
+      ],
+      "source_hint": "doubao",
+      "title_hint": "练习阶梯",
+      "tag": "candidates/标题派生-待人工改写复核"
+    },
+    {
+      "qid": "c35",
+      "question": "帮我找一下 Windows 与安全排错 方面的内容",
+      "expect_doc_ids": [
+        "d015"
+      ],
+      "source_hint": "doubao",
+      "title_hint": "Windows 与安全排错",
+      "tag": "candidates/标题派生-待人工改写复核"
+    },
+    {
+      "qid": "c36",
+      "question": "有没有关于「来源索引」的资料？",
+      "expect_doc_ids": [
+        "d016"
+      ],
+      "source_hint": "doubao",
+      "title_hint": "来源索引",
+      "tag": "candidates/标题派生-待人工改写复核"
+    },
+    {
+      "qid": "c37",
+      "question": "「本机 Codex 环境快照」相关的文档放在哪里？",
+      "expect_doc_ids": [
+        "d017"
+      ],
+      "source_hint": "doubao",
+      "title_hint": "本机 Codex 环境快照",
+      "tag": "candidates/标题派生-待人工改写复核"
+    },
+    {
+      "qid": "c38",
+      "question": "帮我找一下 橙皮书提取笔记 方面的内容",
+      "expect_doc_ids": [
+        "d018"
+      ],
+      "source_hint": "doubao",
+      "title_hint": "橙皮书提取笔记",
+      "tag": "candidates/标题派生-待人工改写复核"
+    },
+    {
+      "qid": "c39",
+      "question": "有没有关于「Grok 使用知识库」的资料？",
+      "expect_doc_ids": [
+        "d019"
+      ],
+      "source_hint": "doubao",
+      "title_hint": "Grok 使用知识库",
+      "tag": "candidates/标题派生-待人工改写复核"
+    },
+    {
+      "qid": "c40",
+      "question": "「从这里开始」相关的文档放在哪里？",
+      "expect_doc_ids": [
+        "d020"
+      ],
+      "source_hint": "doubao",
+      "title_hint": "00 - 从这里开始",
+      "tag": "candidates/标题派生-待人工改写复核"
+    },
+    {
+      "qid": "c41",
+      "question": "帮我找一下 快速上手 Grok Build 方面的内容",
+      "expect_doc_ids": [
+        "d021"
+      ],
+      "source_hint": "doubao",
+      "title_hint": "01 - 快速上手 Grok Build",
+      "tag": "candidates/标题派生-待人工改写复核"
+    },
+    {
+      "qid": "c42",
+      "question": "有没有关于「命令速查」的资料？",
+      "expect_doc_ids": [
+        "d022"
+      ],
+      "source_hint": "doubao",
+      "title_hint": "02 - 命令速查",
+      "tag": "candidates/标题派生-待人工改写复核"
+    },
+    {
+      "qid": "c43",
+      "question": "「进阶功能地图」相关的文档放在哪里？",
+      "expect_doc_ids": [
+        "d023"
+      ],
+      "source_hint": "doubao",
+      "title_hint": "03 - 进阶功能地图",
+      "tag": "candidates/标题派生-待人工改写复核"
+    },
+    {
+      "qid": "c44",
+      "question": "帮我找一下 7 天练习路线 方面的内容",
+      "expect_doc_ids": [
+        "d024"
+      ],
+      "source_hint": "doubao",
+      "title_hint": "04 - 7 天练习路线",
+      "tag": "candidates/标题派生-待人工改写复核"
+    },
+    {
+      "qid": "c45",
+      "question": "有没有关于「本机 Grok 环境快照」的资料？",
+      "expect_doc_ids": [
+        "d025"
+      ],
+      "source_hint": "doubao",
+      "title_hint": "本机 Grok 环境快照",
+      "tag": "candidates/标题派生-待人工改写复核"
+    },
+    {
+      "qid": "c46",
+      "question": "「来源索引」相关的文档放在哪里？",
+      "expect_doc_ids": [
+        "d026"
+      ],
+      "source_hint": "doubao",
+      "title_hint": "来源索引",
+      "tag": "candidates/标题派生-待人工改写复核"
+    },
+    {
+      "qid": "c47",
+      "question": "帮我找一下 AI 实现前治理 方面的内容",
+      "expect_doc_ids": [
+        "d027"
+      ],
+      "source_hint": "doubao",
+      "title_hint": "AI 实现前治理",
+      "tag": "candidates/标题派生-待人工改写复核"
+    },
+    {
+      "qid": "c48",
+      "question": "有没有关于「能力地图」的资料？",
+      "expect_doc_ids": [
+        "d028"
+      ],
+      "source_hint": "doubao",
+      "title_hint": "能力地图",
+      "tag": "candidates/标题派生-待人工改写复核"
+    },
+    {
+      "qid": "c49",
+      "question": "「任务名称（实现前设计）」相关的文档放在哪里？",
+      "expect_doc_ids": [
+        "d029"
+      ],
+      "source_hint": "doubao",
+      "title_hint": "任务名称（实现前设计）",
+      "tag": "candidates/标题派生-待人工改写复核"
+    },
+    {
+      "qid": "c50",
+      "question": "帮我找一下 需求名称 方面的内容",
+      "expect_doc_ids": [
+        "d030"
+      ],
+      "source_hint": "doubao",
+      "title_hint": "需求名称",
+      "tag": "candidates/标题派生-待人工改写复核"
+    },
+    {
+      "qid": "c51",
+      "question": "有没有关于「任务名称」的资料？",
+      "expect_doc_ids": [
+        "d031"
+      ],
+      "source_hint": "doubao",
+      "title_hint": "任务名称",
+      "tag": "candidates/标题派生-待人工改写复核"
+    },
+    {
+      "qid": "c52",
+      "question": "「复杂度判定规则」相关的文档放在哪里？",
+      "expect_doc_ids": [
+        "d032"
+      ],
+      "source_hint": "doubao",
+      "title_hint": "复杂度判定规则",
+      "tag": "candidates/标题派生-待人工改写复核"
+    },
+    {
+      "qid": "c53",
+      "question": "帮我找一下 证据规范 方面的内容",
+      "expect_doc_ids": [
+        "d033"
+      ],
+      "source_hint": "doubao",
+      "title_hint": "证据规范",
+      "tag": "candidates/标题派生-待人工改写复核"
+    },
+    {
+      "qid": "c54",
+      "question": "有没有关于「文档生命周期与 R/D/C 分层」的资料？",
+      "expect_doc_ids": [
+        "d034"
+      ],
+      "source_hint": "doubao",
+      "title_hint": "文档生命周期与 R/D/C 分层",
+      "tag": "candidates/标题派生-待人工改写复核"
+    },
+    {
+      "qid": "c55",
+      "question": "「OMP 使用知识库」相关的文档放在哪里？",
+      "expect_doc_ids": [
+        "d035"
+      ],
+      "source_hint": "doubao",
+      "title_hint": "OMP 使用知识库",
+      "tag": "candidates/标题派生-待人工改写复核"
+    },
+    {
+      "qid": "c56",
+      "question": "帮我找一下 从这里开始 方面的内容",
+      "expect_doc_ids": [
+        "d036"
+      ],
+      "source_hint": "doubao",
+      "title_hint": "00 - 从这里开始",
+      "tag": "candidates/标题派生-待人工改写复核"
+    },
+    {
+      "qid": "c57",
+      "question": "有没有关于「快速上手 OMP」的资料？",
+      "expect_doc_ids": [
+        "d037"
+      ],
+      "source_hint": "doubao",
+      "title_hint": "01 - 快速上手 OMP",
+      "tag": "candidates/标题派生-待人工改写复核"
+    },
+    {
+      "qid": "c58",
+      "question": "「OMP 命令与操作速查」相关的文档放在哪里？",
+      "expect_doc_ids": [
+        "d038"
+      ],
+      "source_hint": "doubao",
+      "title_hint": "02 - OMP 命令与操作速查",
+      "tag": "candidates/标题派生-待人工改写复核"
+    },
+    {
+      "qid": "c59",
+      "question": "帮我找一下 OMP 进阶能力地图 方面的内容",
+      "expect_doc_ids": [
+        "d039"
+      ],
+      "source_hint": "doubao",
+      "title_hint": "03 - OMP 进阶能力地图",
+      "tag": "candidates/标题派生-待人工改写复核"
+    },
+    {
+      "qid": "c60",
+      "question": "有没有关于「OMP 来源索引」的资料？",
+      "expect_doc_ids": [
+        "d040"
+      ],
+      "source_hint": "doubao",
+      "title_hint": "OMP 来源索引",
+      "tag": "candidates/标题派生-待人工改写复核"
+    }
+  ]
+}
