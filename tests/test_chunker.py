@@ -30,9 +30,10 @@ def test_no_heading_document():
 def test_short_tail_merged():
     doc = _doc("# 一\n" + LONG + "\n# 尾\n短。")
     chunks = chunk_doc(doc, ChunkParams(150, 30, 100, 50))
-    assert all(len(c) >= 100 or c == chunks[0] or True for c in chunks)
-    # 尾块若太短应并入前块而不是独立存在
-    assert all(len(c) >= 10 for c in chunks)
+    assert len(chunks) >= 2
+    # 尾块过短（< min_chars=100）应并入前块，不得作为独立短块存在
+    assert len(chunks[-1]) >= 100
+    assert "短。" in chunks[-1]
 
 
 def test_max_chunks_capped():

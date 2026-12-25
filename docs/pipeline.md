@@ -23,7 +23,7 @@
 ```powershell
 schtasks /Create /TN "KnowledgeEngine-WeeklyUpdate" `
   /SC WEEKLY /D SUN /ST 22:00 `
-  /TR "powershell -ExecutionPolicy Bypass -File D:\02-项目\knowledge-engine\scripts\weekly_update.ps1" `
+  /TR "powershell -ExecutionPolicy Bypass -File <repo-root>\scripts\weekly_update.ps1" `
   /F
 ```
 
@@ -43,7 +43,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: 增量更新索引
-        working-directory: D:\02-项目\knowledge-engine
+        working-directory: <repo-root>
         run: .venv\Scripts\python.exe -X utf8 -m knowledge_engine update
       - name: 服务热加载
         run: |

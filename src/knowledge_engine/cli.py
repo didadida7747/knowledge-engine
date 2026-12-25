@@ -1,4 +1,4 @@
-"""命令行入口：build / update / search / ask / serve / eval / export-json。"""
+"""命令行入口：explain / build / update / search / ask / serve / eval / export-json / backup / restore。"""
 from __future__ import annotations
 
 import argparse
@@ -67,42 +67,42 @@ def main(argv=None):
     if args.cmd == "explain":
         from .bm25 import tokenize
         from .engine import Engine
-
-        e = Engine(with_reranker=False)
-        q = args.query
-        print(f"query: {q}")
-        print(f"tokens: {tokenize(q)}\n")
-
-        bm = e.retriever.bm25.search(q, 8)
-        rows = e.store.chunk_by_ids([cid for cid, _ in bm])
-        print("── BM25 路（原始分 × 权重）──")
-        for cid, s in bm:
-            r = rows.get(cid)
-            if not r:
-                continue
-            w = e.retriever.weight_for(r.source, r.path)
-            print(f"  {s:8.3f} ×{w:<5.2f} {r.doc_title[:40]} [{r.source}]")
-
-        vec = e.chroma.query(e.embedder.embed_query(q), 8)
-        rows = e.store.chunk_by_ids([cid for cid, _ in vec])
-        print("── 向量路（cosine 相似 × 权重）──")
-        for cid, sim in vec:
-            r = rows.get(cid)
-            if not r:
-                continue
-            w = e.retriever.weight_for(r.source, r.path)
-            print(f"  {sim:8.3f} ×{w:<5.2f} {r.doc_title[:40]} [{r.source}]")
-
-        print(f"── 融合结果（hybrid, top {args.k}）──")
         from .retriever import format_hits_console
 
-        print(format_hits_console(e.search(q, k=args.k, mode="hybrid")) or "（无结果）")
+        with Engine(with_reranker=False) as e:
+            q_str = args.query
+            print(f"query: {q_str}")
+            print(f"tokens: {tokenize(q_str)}\n")
+
+            bm = e.retriever.bm25.search(q_str, 8)
+            rows = e.store.chunk_by_ids([cid for cid, _ in bm])
+            print("── BM25 路（原始分 × 权重）──")
+            for cid, score in bm:
+                r = rows.get(cid)
+                if not r:
+                    continue
+                w = e.retriever.weight_for(r.source, r.path)
+                print(f"  {score:8.3f} ×{w:<5.2f} {r.doc_title[:40]} [{r.source}]")
+
+            vec = e.chroma.query(e.embedder.embed_query(q_str), 8)
+            rows = e.store.chunk_by_ids([cid for cid, _ in vec])
+            print("── 向量路（cosine 相似 × 权重）──")
+            for cid, sim in vec:
+                r = rows.get(cid)
+                if not r:
+                    continue
+                w = e.retriever.weight_for(r.source, r.path)
+                print(f"  {sim:8.3f} ×{w:<5.2f} {r.doc_title[:40]} [{r.source}]")
+
+            print(f"── 融合结果（hybrid, top {args.k}）──")
+            print(format_hits_console(e.search(q_str, k=args.k, mode="hybrid")) or "（无结果）")
         return 0
 
     if args.cmd in ("build", "update"):
         from .engine import Engine
 
-        summary = Engine(with_reranker=False).build(full=(args.cmd == "build" and args.full))
+        with Engine(with_reranker=False) as e:
+            summary = e.build(full=(args.cmd == "build" and args.full))
         print(json.dumps(summary, ensure_ascii=False, indent=2))
         return 0
 
@@ -110,16 +110,18 @@ def main(argv=None):
         from .engine import Engine
         from .retriever import format_hits_console
 
-        hits = Engine().search(args.query, k=args.k, source=args.source,
-                               category=args.category, mode=args.mode)
+        with Engine() as e:
+            hits = e.search(args.query, k=args.k, source=args.source,
+                            category=args.category, mode=args.mode)
         print(format_hits_console(hits) or "（无结果）")
         return 0
 
     if args.cmd == "ask":
         from .engine import Engine
 
-        result = Engine().ask(args.question, k=args.k, source=args.source,
-                              category=args.category)
+        with Engine() as e:
+            result = e.ask(args.question, k=args.k, source=args.source,
+                           category=args.category)
         if result.get("mode") == "retrieval-only":
             print("⚠ 未配置 QA 模型（KE_QA_MODEL），以下为检索证据：\n")
             for ev in result["evidence"]:
@@ -137,25 +139,18 @@ def main(argv=None):
         import uvicorn
 
         from .config import load_settings
-        # 注意：main() 其他分支也有 from .engine import Engine——import 即赋值，
-        # Engine 是 main 的局部名，本分支必须同样 import 才能引用
         from .engine import Engine
-        from .server import create_app
+        from .server import create_app, validate_bind_security
 
         s = load_settings()
-        # 安全底线：绑定非回环地址（LAN/容器暴露）必须配置管理令牌，否则拒绝启动
-        if args.host or (s.host not in ("127.0.0.1", "localhost", "::1")):
-            bind = args.host or s.host
-            if bind not in ("127.0.0.1", "localhost", "::1") and not s.admin_token:
-                raise SystemExit(
-                    f"拒绝启动：绑定 {bind} 会向局域网暴露含私人笔记的索引。\n"
-                    f"请设置 KE_ADMIN_TOKEN（管理端点）与 KE_READ_TOKEN（读接口）后重试，"
-                    f"或保持 127.0.0.1 本机使用。"
-                )
-        app = create_app(Engine())
-        print(f"知识引擎已启动: http://{args.host or s.host}:{args.port or s.port}/ui  （内置搜索页）")
-        print(f"API 文档:       http://{args.host or s.host}:{args.port or s.port}/docs")
-        uvicorn.run(app, host=args.host or s.host, port=args.port or s.port)
+        bind_host = args.host or s.host
+        bind_port = args.port or s.port
+        validate_bind_security(bind_host, s)
+        with Engine() as e:
+            app = create_app(e)
+            print(f"知识引擎已启动: http://{bind_host}:{bind_port}/ui  （内置搜索页）")
+            print(f"API 文档:       http://{bind_host}:{bind_port}/docs")
+            uvicorn.run(app, host=bind_host, port=bind_port)
         return 0
 
     if args.cmd == "eval":

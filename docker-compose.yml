@@ -33,10 +33,10 @@ services:
     volumes:
       # 四库数据源（只读）。中文路径 Docker Desktop 可正常挂载。
       - "E:/02-项目/ai资料(豆包)/_手机网站构建/content.json:/data/content.json:ro"
-      - "E:/02-项目/ai资料(豆包):/data/doubao-root:ro"
+      - "E:/01-资料/06-AI历史资料库/豆包百科库:/data/doubao-root:ro"
       - "D:/A-github and obsidian/new:/data/obsidian:ro"
-      - "E:/01-资料/个人资源库:/data/resources:ro"
-      - "E:/01-资料/找实习:/data/internship:ro"
+      - "E:/01-资料/03-实习与职业/01-个人资源库:/data/resources:ro"
+      - "E:/01-资料/03-实习与职业/02-求职与面试:/data/internship:ro"
       # 索引持久化与模型缓存
       - "D:/ke-store:/store"
       - "hf-cache:/hf"
@@ -48,10 +48,10 @@ services:
     depends_on: [ke]
     volumes:
       - "E:/02-项目/ai资料(豆包)/_手机网站构建/content.json:/data/content.json:ro"
-      - "E:/02-项目/ai资料(豆包):/data/doubao-root:ro"
+      - "E:/01-资料/06-AI历史资料库/豆包百科库:/data/doubao-root:ro"
       - "D:/A-github and obsidian/new:/data/obsidian:ro"
-      - "E:/01-资料/个人资源库:/data/resources:ro"
-      - "E:/01-资料/找实习:/data/internship:ro"
+      - "E:/01-资料/03-实习与职业/01-个人资源库:/data/resources:ro"
+      - "E:/01-资料/03-实习与职业/02-求职与面试:/data/internship:ro"
       - "D:/ke-store:/store"
       - "hf-cache:/hf"
     environment:

@@ -27,44 +27,65 @@ class ChunkParams:
     min_chars: int
     max_per_doc: int
 
+    def __post_init__(self) -> None:
+        if self.size <= 0:
+            raise ValueError(f"ChunkParams.size 必须 > 0，实际={self.size}")
+        if self.overlap < 0 or self.overlap >= self.size:
+            raise ValueError(
+                f"ChunkParams.overlap 必须满足 0 <= overlap < size，"
+                f"实际 overlap={self.overlap}, size={self.size}"
+            )
+        if self.min_chars < 0:
+            raise ValueError(f"ChunkParams.min_chars 必须 >= 0，实际={self.min_chars}")
+        if self.max_per_doc <= 0:
+            raise ValueError(f"ChunkParams.max_per_doc 必须 > 0，实际={self.max_per_doc}")
+
     def fingerprint(self) -> str:
         return f"{self.size}-{self.overlap}-{self.min_chars}-{self.max_per_doc}"
 
 
 def _split_sections(text: str) -> list[tuple[str, str]]:
     """返回 [(小标题, 该节正文（不含标题行）)]；无标题的文档整体作为一节。"""
+    if not text or not text.strip():
+        return []
     marks = [(m.start(), m.end(), (m.group(2) or "").strip()) for m in _HEADING.finditer(text)]
     if not marks:
-        return [("", text)]
-    sections = []
+        return [("", text.strip())]
+    sections: list[tuple[str, str]] = []
     first = text[: marks[0][0]].strip()
     if first:
         sections.append(("", first))
-    for i, (start, end, title) in enumerate(marks):
+    for i, (_start, end, title) in enumerate(marks):
         nxt = marks[i + 1][0] if i + 1 < len(marks) else len(text)
         body = text[end:nxt].strip()
-        sections.append((title, body))
+        if body:  # 空标题节不产出纯标题废块
+            sections.append((title, body))
     return sections
 
 
 def _window(sentence: str, size: int, overlap: int) -> list[str]:
-    if len(sentence) <= size:
-        return [sentence]
-    out = []
+    text = sentence.strip()
+    if not text:
+        return []
+    size = max(1, size)
+    overlap = max(0, min(overlap, size - 1))
+    if len(text) <= size:
+        return [text]
+    out: list[str] = []
     i = 0
-    n = len(sentence)
+    n = len(text)
     while i < n:
         j = min(i + size, n)
         cut = -1
         if j < n:
             # 在 [i+size*0.6, j] 里找最后一个句末，避免硬切断句
             for k in range(j, i + int(size * 0.6), -1):
-                if sentence[k - 1] in _SENT_END:
+                if text[k - 1] in _SENT_END:
                     cut = k
                     break
             if cut > i:
                 j = cut
-        piece = sentence[i:j].strip().lstrip("。！？.!?；;，,")
+        piece = text[i:j].strip().lstrip("。！？.!?；;，,")
         if piece:
             out.append(piece)
         if j >= n:
@@ -79,26 +100,27 @@ def chunk_doc(doc: DocRecord, params: ChunkParams) -> list[str]:
     buf_len = 0
     chunks: list[str] = []
 
-    def flush():
+    def flush() -> None:
         nonlocal buf, buf_len
         if buf:
             chunks.append("\n".join(buf).strip())
         buf, buf_len = [], 0
 
     for head, body in _split_sections(doc.text):
-        for piece in _window(body, params.size, params.overlap):
+        prefix = "｜".join(x for x in (doc.title, head) if x)
+        for raw_piece in _window(body, params.size, params.overlap):
             # 上下文头：文档标题 + 小节标题锚点。长节滑窗后每个窗口都保留归属，
             # 标题进块文本使"标题即内容"的查询可被 BM25/向量命中
-            prefix = "｜".join(x for x in (doc.title, head) if x)
-            piece = f"{prefix}\n{piece}".strip() if prefix else piece
+            piece = f"{prefix}\n{raw_piece}".strip() if prefix else raw_piece
             if buf_len + len(piece) <= params.size or buf_len < params.min_chars:
                 buf.append(piece)
                 buf_len += len(piece) + 1
             else:
                 flush()
                 buf, buf_len = [piece], len(piece)
-            while buf_len >= params.size:
+            if buf_len >= params.size:
                 flush()
+            if len(chunks) >= params.max_per_doc:
                 break
         if len(chunks) >= params.max_per_doc:
             break

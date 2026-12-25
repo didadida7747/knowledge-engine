@@ -33,16 +33,14 @@ class Settings(BaseSettings):
 
     # ---- 数据源 ----
     # 启用哪些来源：doubao / obsidian / resources / internship（测试可置空）
+    # 所有本机真实路径请通过 .env 或 KE_* 环境变量注入（见 .env.example）
     enabled_sources: list[str] = ["doubao", "obsidian", "resources", "internship"]
-    doubao_content_json: Path = Path(r"E:\02-项目\ai资料(豆包)\_手机网站构建\content.json")
-    doubao_root: Path = Path(r"E:\02-项目\ai资料(豆包)")
+    doubao_content_json: Path = Path("./data/doubao/content.json")
+    doubao_root: Path = Path("./data/doubao")
     # 手机站 base URL，用于生成 #/doc/<id> 引用跳转
     doubao_site_url: str = "http://127.0.0.1:8080/资料库手机版.html"
-    obsidian_vault: Path | None = Path(r"D:\A-github and obsidian\new")
-    extra_folders: list[Path] = [
-        Path(r"E:\01-资料\个人资源库"),
-        Path(r"E:\01-资料\找实习"),
-    ]
+    obsidian_vault: Path | None = None
+    extra_folders: list[Path] = []
     # 不入库的目录/文件（glob，相对各源根目录匹配）
     exclude_globs: list[str] = [
         "**/.obsidian/**",

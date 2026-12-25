@@ -1,17 +1,19 @@
 """索引构建：全量 / 增量。
 
-一致性保护（v2，按外部审查加固）：
-- 跨进程构建锁：防止多个构建并发写库；残留锁超过阈值视为死锁并清除；
-- 来源离线保护：某来源本次加载 0 篇但库内有其文档（外置盘断连等），
-  跳过该来源的删除，避免误清整个来源；
-- 指纹包含生效 embedding 模型（openai provider 用 openai_embed_model）与全部分块参数；
-- meta-hash：标题/分类/路径/URL 变更只更新元数据行，不触发重新嵌入；
+一致性保护（v3 架构加固）：
+- 跨进程构建锁：O_CREAT|O_EXCL 原子抢占 + PID 存活探测 + 原子 rename 回收死锁，杜绝 TOCTOU 与 FD 泄漏；
+- 来源离线保护：某来源本次加载 0 篇但库内有其文档（外置盘断连等），跳过该来源的删除；
+- 指纹包含生效 embedding 模型与全部分块参数；全量重建前先探活 embedder 并清空旧 fingerprint，防半成品状态；
+- meta-hash：标题/分类/路径/URL 变更同步更新 SQLite 与 Chroma 元数据，不触发重嵌；
 - 向量双向对账：SQLite 有而 Chroma 缺失 → 补嵌；Chroma 有而 SQLite 没有 → 删孤儿。
 """
 from __future__ import annotations
 
+import json
 import logging
+import math
 import os
+import sys
 import time
 from collections import Counter
 from contextlib import contextmanager
@@ -27,36 +29,88 @@ from .vector import EmbeddingProvider, VectorStore
 
 log = logging.getLogger(__name__)
 
-LOCK_STALE_SECONDS = 4 * 3600  # 全量构建实测约 1 小时，超时视为死锁残留
+LOCK_STALE_SECONDS = 4 * 3600  # 全量构建实测约 1 小时，超时且进程失活视为死锁残留
+
+
+def _pid_alive(pid: int) -> bool:
+    """跨平台检查 PID 是否仍在运行。"""
+    if pid <= 0:
+        return False
+    if sys.platform == "win32":
+        import ctypes
+
+        PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+        STILL_ACTIVE = 259
+        handle = ctypes.windll.kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, pid)
+        if not handle:
+            return False
+        try:
+            exit_code = ctypes.c_ulong()
+            if ctypes.windll.kernel32.GetExitCodeProcess(handle, ctypes.byref(exit_code)):
+                return exit_code.value == STILL_ACTIVE
+            return True
+        finally:
+            ctypes.windll.kernel32.CloseHandle(handle)
+    try:
+        os.kill(pid, 0)
+        return True
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+
+
+def _read_lock_pid(lock: Path) -> int | None:
+    try:
+        first_line = lock.read_text(encoding="utf-8").splitlines()[0].strip()
+        return int(first_line)
+    except Exception:
+        return None
 
 
 @contextmanager
 def build_lock(store_dir: Path, stale_seconds: int = LOCK_STALE_SECONDS):
-    """跨进程单写者锁：O_CREAT|O_EXCL 抢占，残留锁按 mtime 年龄判定。"""
+    """跨进程单写者锁：O_CREAT|O_EXCL 抢占 + PID 存活探测 + 原子 rename 清除残留锁。"""
     lock = Path(store_dir) / "build.lock"
+    my_pid = os.getpid()
+    token = f"{my_pid}\n{time.time():.6f}\n"
+
     while True:
         try:
             fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
-            os.write(fd, str(os.getpid()).encode())
-            os.close(fd)
+            try:
+                os.write(fd, token.encode("utf-8"))
+            finally:
+                os.close(fd)
             break
         except FileExistsError:
             try:
-                age = time.time() - lock.stat().st_mtime
+                st = lock.stat()
+                age = time.time() - st.st_mtime
             except OSError:
                 continue
-            if age > stale_seconds:
-                log.warning("清除疑似残留的构建锁（%.0f 小时前）", age / 3600)
-                lock.unlink(missing_ok=True)
+            holder_pid = _read_lock_pid(lock)
+            holder_dead = holder_pid is not None and not _pid_alive(holder_pid)
+            if age > stale_seconds or (holder_dead and age > 5.0):
+                # 原子 rename 抢占过期锁再删除，避免两进程同时看到过期锁时误删新锁
+                stale_tmp = lock.with_name(f"build.lock.stale.{my_pid}.{time.time_ns()}")
+                try:
+                    os.replace(lock, stale_tmp)
+                    log.warning("清除疑似残留的构建锁（pid=%s, %.1f 秒前）", holder_pid, age)
+                    stale_tmp.unlink(missing_ok=True)
+                except OSError:
+                    stale_tmp.unlink(missing_ok=True)
                 continue
             raise RuntimeError(
-                f"另一个索引构建正在进行（{lock}，已 {int(age)}s）。"
+                f"另一个索引构建正在进行（{lock}，pid={holder_pid}，已 {int(age)}s）。"
                 f"若确认无构建在跑，可删除该锁文件后重试。"
             )
     try:
         yield
     finally:
-        lock.unlink(missing_ok=True)
+        # 仅释放自己持有的锁，防止异常场景误删他人锁文件
+        if _read_lock_pid(lock) == my_pid:
+            lock.unlink(missing_ok=True)
 
 
 def chunk_params(s: Settings) -> ChunkParams:
@@ -71,13 +125,25 @@ def _fingerprint(s: Settings) -> str:
     return f"{CHUNKER_VERSION}|{chunk_params(s).fingerprint()}|{effective_model}|{s.embedding_provider}"
 
 
-def _embed_rows(rows, chroma: VectorStore, embedder: EmbeddingProvider, batch: int = 64):
-    """rows: 带 chunk_id/text/source 等 field 的对象列表，分批嵌入并写入 Chroma。"""
+def _validate_vectors(vectors: list[list[float]], expected: int) -> None:
+    if len(vectors) != expected:
+        raise ValueError(f"embedding 输出条数不匹配: 期望 {expected}, 实际 {len(vectors)}")
+    for idx, vec in enumerate(vectors):
+        if not vec or not all(math.isfinite(float(x)) for x in vec):
+            raise ValueError(f"第 {idx} 条 embedding 含空向量或 NaN/Inf")
+
+
+def _embed_rows(rows, chroma: VectorStore, embedder: EmbeddingProvider, batch: int = 64) -> None:
+    """rows: 带 chunk_id/text/source 等 field 的对象列表，分批嵌入并校验后写入 Chroma。"""
+    if not rows:
+        return
+    batch = max(1, int(batch))
     total = len(rows)
     t0 = time.time()
     for i in range(0, total, batch):
         part = rows[i:i + batch]
         vectors = embedder.embed_documents([r.text for r in part])
+        _validate_vectors(vectors, len(part))
         chroma.upsert(
             ids=[r.chunk_id for r in part],
             vectors=vectors,
@@ -113,11 +179,11 @@ def _build_index(s: Settings, store: Store, chroma: VectorStore, embedder: Embed
     log.info("共加载 %d 篇文档（%s）", len(docs), dict(loaded_counts))
 
     if full:
+        # 清库前先探活 embedder，避免不可用时白白抹除旧库；同时清掉旧 fingerprint 防半成品
+        probe_vec = embedder.embed_query("healthcheck")
+        _validate_vectors([probe_vec], 1)
         chroma.reset()
-        import sqlite3
-        with store._tx() as conn:
-            conn.execute("DELETE FROM docs")
-            conn.execute("DELETE FROM chunks")
+        store.clear_all(clear_fingerprint=True)
 
     hashes = store.all_doc_hashes()
     meta_hashes = store.all_doc_meta_hashes()
@@ -153,40 +219,46 @@ def _build_index(s: Settings, store: Store, chroma: VectorStore, embedder: Embed
              len(docs) - len(changed) - len(meta_changed),
              f"，离线保护来源 {suspect_sources}" if suspect_sources else "")
 
-    # 删除消失文档
+    # 删除消失文档：先删 Chroma 再删 SQLite（若中断，SQLite 仍留记录，下次可重删）
     for doc_id in gone:
-        store.delete_doc(doc_id)
         chroma.delete_doc(doc_id)
+        store.delete_doc(doc_id)
 
-    # 变更文档：先清 Chroma 旧向量（块数可能变少，防陈旧），再重写 SQLite
+    # 变更文档：先分块，再清 Chroma 旧向量与重写 SQLite
     for idx, d in enumerate(changed):
-        chroma.delete_doc(d.doc_id)
         pieces = chunk_doc(d, params)
         cids = [(f"{d.doc_id}::{i:04d}", text) for i, text in enumerate(pieces)]
+        chroma.delete_doc(d.doc_id)
         store.write_doc(d, d.content_hash(), cids)
         if (idx + 1) % 200 == 0:
             log.info("分块进度 %d/%d docs", idx + 1, len(changed))
 
-    # 仅元数据变更：更新 docs 与 chunks 冗余列，不重新嵌入
+    # 仅元数据变更：同步更新 SQLite 与 Chroma 元数据，不重新嵌入
+    chroma_meta_updated = 0
     for d in meta_changed:
         store.update_doc_meta(d, d.meta_hash())
+        try:
+            chroma_meta_updated += chroma.update_doc_meta(
+                d.doc_id, d.title, d.source, d.category
+            )
+        except Exception as exc:
+            log.warning("Chroma 元数据同步失败 (%s): %s", d.doc_id, exc)
     if meta_changed:
-        log.info("元数据更新 %d 篇（不重嵌；Chroma 内 category/title 将在下次内容变更时同步）",
-                 len(meta_changed))
+        log.info("元数据更新 %d 篇（同步 Chroma 向量元数据 %d 条，不重嵌）",
+                 len(meta_changed), chroma_meta_updated)
 
     # 向量双向对账：补缺失 + 清孤儿
     all_rows = store.all_chunks()
     sqlite_ids = {r.chunk_id for r in all_rows}
-    existing_ids = set(chroma.collection.get(include=[])["ids"])
+    existing_ids = chroma.all_ids()
     orphans = sorted(existing_ids - sqlite_ids)
     if orphans:
         log.info("对账：清理 Chroma 孤儿向量 %d 条", len(orphans))
-        for i in range(0, len(orphans), 500):
-            chroma.collection.delete(ids=orphans[i:i + 500])
+        chroma.delete_ids(orphans)
     missing = [r for r in all_rows if r.chunk_id not in existing_ids]
     log.info("向量对账：库内 %d 块，缺失 %d 块待嵌入，孤儿 %d 条",
              len(existing_ids), len(missing), len(orphans))
-    _embed_rows(missing, chroma, embedder)
+    _embed_rows(missing, chroma, embedder, batch=s.embed_batch_size)
 
     stats = store.stats()
     elapsed = time.time() - t0
@@ -205,6 +277,6 @@ def _build_index(s: Settings, store: Store, chroma: VectorStore, embedder: Embed
         "finished_at": datetime.now().isoformat(timespec="seconds"),
     }
     store.set_meta("fingerprint", fp)
-    store.set_meta("last_build", str(summary))
+    store.set_meta("last_build", json.dumps(summary, ensure_ascii=False))
     log.info("构建完成: %s", summary)
     return summary

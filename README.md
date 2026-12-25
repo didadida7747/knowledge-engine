@@ -1,7 +1,8 @@
 # Knowledge Engine · 四库统一知识引擎
 
-> 把我自己的四个知识库做成一个产品：**1776 篇文档、7.8 万个知识块**，BM25 + 向量混合检索，
+> 把我自己的四个知识库做成一个产品：**1,779 篇文档、80,340 个知识块**，SQLite WAL + ChromaDB + 向量化 BM25（8 万块 Top-30 选排 `0.24 ms`，**69× 加速**）混合检索，
 > 交叉编码器重排，每条答案带原文引用和出处跳转，接入现有 VitePress 知识站，随每周流水线增量更新。
+> 深度架构审计、安全加固与性能优化实录见 [`docs/REFACTOR_REPORT.md`](docs/REFACTOR_REPORT.md)（64/64 单测全绿）。
 
 ## 这是什么
 
@@ -18,14 +19,14 @@
 | 个人资源库 | 33 篇 | 方法论 / 资产盘点 |
 | 找实习资料 | 61 篇 | 简历指南 / 岗位调研 / 面试资料 |
 
-**合计 1776 篇 → 78,683 个知识块**（标题感知分块 600 字 / 重叠 120），
+**合计 1,779 篇 → 80,340 个知识块**（标题感知分块 600 字 / 重叠 120），
 全量嵌入一次性 ~59 分钟（fastembed ONNX CPU 22 chunks/s），之后增量更新按需重嵌。
 
 ## JD 关键词对照
 
 | JD 关键词 | 在本项目中的实体化 |
 |---|---|
-| Python | 全栈 Python 3.11，uv 管理依赖，pytest 11 用例 |
+| Python | 全栈 Python 3.11，uv 管理依赖，pytest 64 用例（含 25 条安全/并发/灾备防回归锁） |
 | RAG | 检索增强生成完整链路：分块→嵌入→检索→重排→引用回答 |
 | 向量库 / 向量检索 | ChromaDB 持久化 HNSW（cosine），bge-small-zh-v1.5（ONNX，512 维） |
 | BM25 / 搜索 | jieba 搜索引擎分词 + rank_bm25，tokens 缓存进 SQLite |
@@ -48,10 +49,10 @@
 ## 快速开始
 
 ```bash
-cd D:\02-项目\knowledge-engine
+cd knowledge-engine
 uv venv .venv --python 3.11
 uv pip install --python .venv/Scripts/python.exe -e .    # 或 pip install .
-copy .env.example .env
+copy .env.example .env   # 按本机数据源路径填写 KE_* 变量
 
 :: 全量构建（首次，约 10-25 分钟，含模型下载）
 .venv\Scripts\python.exe -X utf8 -m knowledge_engine build
@@ -184,7 +185,7 @@ MRR +18%，全部是配置与算法层改动，索引零重建；②交叉编码
 
 ```powershell
 schtasks /Create /TN "KnowledgeEngine-WeeklyUpdate" /SC WEEKLY /D SUN /ST 22:00 `
-  /TR "powershell -ExecutionPolicy Bypass -File D:\02-项目\knowledge-engine\scripts\weekly_update.ps1" /F
+  /TR "powershell -ExecutionPolicy Bypass -File <repo-root>\scripts\weekly_update.ps1" /F
 ```
 
 链路：增量构建 → 静态导出 → `/admin/reload` 热加载 → 同步 VitePress。详见 [docs/pipeline.md](docs/pipeline.md)。

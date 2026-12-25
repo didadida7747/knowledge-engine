@@ -22,6 +22,14 @@
   .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
   .chip { background: var(--brand-soft); color: var(--brand); border-radius: 999px;
           padding: 2px 10px; font-size: .75rem; }
+  .auth-bar { display: none; gap: 8px; align-items: center; margin-bottom: 14px;
+              padding: 10px 12px; border: 1px solid var(--brand); border-radius: 10px;
+              background: var(--card); font-size: .85rem; }
+  .auth-bar.show { display: flex; flex-wrap: wrap; }
+  .auth-bar input { flex: 1 1 200px; padding: 7px 10px; border: 1px solid var(--border);
+                    border-radius: 8px; background: var(--bg); color: var(--text); }
+  .auth-bar button { padding: 7px 12px; border-radius: 8px; border: none;
+                     background: var(--brand); color: #fff; cursor: pointer; font-weight: 600; }
   .bar { display: flex; gap: 8px; flex-wrap: wrap; }
   .bar input[type=search] { flex: 1 1 300px; padding: 11px 14px; font-size: 1rem;
       border: 1px solid var(--border); border-radius: 10px; background: var(--card); color: var(--text); }
@@ -34,6 +42,7 @@
   .item .rank { color: var(--muted); font-variant-numeric: tabular-nums; margin-right: 6px; }
   .item a.title { color: var(--brand); font-weight: 650; text-decoration: none; font-size: 1.02rem; }
   .item a.title:hover { text-decoration: underline; }
+  .item span.title-plain { font-weight: 650; font-size: 1.02rem; }
   .item .badges { margin: 4px 0; display: flex; gap: 8px; flex-wrap: wrap;
                   font-size: .74rem; color: var(--muted); }
   .badge { background: var(--brand-soft); color: var(--brand); border-radius: 4px; padding: 1px 7px; }
@@ -44,7 +53,7 @@
   .ask h2 { margin: 0 0 10px; font-size: 1rem; }
   .answer { line-height: 1.7; white-space: pre-wrap; font-size: .95rem; }
   .cites { margin-top: 10px; font-size: .85rem; }
-  .cites a { color: var(--brand); text-decoration: none; display: block; padding: 2px 0; }
+  .cites a, .cites .cite-plain { color: var(--brand); text-decoration: none; display: block; padding: 2px 0; }
   .cites a:hover { text-decoration: underline; }
   .trending { margin-top: 30px; color: var(--muted); font-size: .8rem; }
   .trending span { display: inline-block; margin: 3px 6px 3px 0; cursor: pointer;
@@ -77,10 +86,15 @@
 <div class="wrap">
   <h1>四库统一知识引擎</h1>
   <div class="sub">BM25 + 向量混合检索 · 交叉编码器重排 · 引用溯源 —— <code>/search</code> <code>/ask</code> 的可视化前端</div>
+  <div class="auth-bar" id="authBar">
+    <span>服务端已开启读鉴权，请输入 <code>X-Read-Token</code>：</span>
+    <input id="readTokenInput" type="password" placeholder="粘贴 KE_READ_TOKEN">
+    <button id="saveTokenBtn" type="button">解锁</button>
+  </div>
   <div class="chips" id="chips">统计加载中…</div>
 
   <div class="bar">
-    <input id="q" type="search" placeholder="搜索全库：豆包 634 篇 + Obsidian + 资源库 + 找实习…" autofocus>
+    <input id="q" type="search" placeholder="搜索全库：豆包库 + Obsidian + 资源库 + 找实习…" autofocus>
     <select id="mode">
       <option value="hybrid">混合 RRF</option>
       <option value="bm25">仅 BM25</option>
@@ -102,7 +116,7 @@
     <h2>提问（/ask · 未配置 LLM 时返回证据列表）</h2>
     <div class="bar">
       <input id="question" type="search" placeholder="例如：RAG 的五步流程是什么？">
-      <button onclick="doAsk()">问一问</button>
+      <button id="askBtn" type="button">问一问</button>
     </div>
     <div id="askOut"></div>
   </div>
@@ -113,125 +127,259 @@
 <script>
 const $ = id => document.getElementById(id);
 const SOURCE_ZH = { doubao: '豆包库', obsidian: 'Obsidian', resources: '资源库', internship: '找实习' };
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const SAFE_SCHEMES = new Set(['http:', 'https:', 'obsidian:', 'file:']);
+const TOKEN_KEY = 'ke_read_token';
 
-function highlight(text, query) {
-  let html = esc(text);
-  const terms = [...new Set(query.split(/\s+/).filter(t => t.length > 1))].sort((a,b)=>b.length-a.length);
-  for (const t of terms) {
-    try { html = html.replace(new RegExp(esc(t).replace(/[.*+?^${}()|[\]\\]/g,'\\$&'), 'gi'), m => `<mark>${m}</mark>`); } catch {}
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+}[c]));
+
+function safeUrl(raw) {
+  const s = String(raw ?? '').trim();
+  if (!s) return null;
+  if (s.startsWith('/') || s.startsWith('#')) return s;
+  try {
+    const parsed = new URL(s);
+    return SAFE_SCHEMES.has(parsed.protocol.toLowerCase()) ? s : null;
+  } catch {
+    return null;
   }
-  return html;
 }
+
+function renderLink(rawUrl, innerHtml, cls = '') {
+  const href = safeUrl(rawUrl);
+  const clsAttr = cls ? ` class="${esc(cls)}"` : '';
+  if (!href) return `<span${clsAttr ? ` class="${esc(cls === 'title' ? 'title-plain' : 'cite-plain')}"` : ''}>${innerHtml}</span>`;
+  return `<a${clsAttr} href="${esc(href)}" target="_blank" rel="noopener noreferrer">${innerHtml}</a>`;
+}
+
+// 在原始纯文本上单趟切分并分别转义，彻底杜绝搜索 "mark"/"amp"/"lt" 时破坏 HTML 标签
+function highlight(text, query) {
+  const raw = String(text ?? '');
+  const terms = [...new Set(String(query ?? '').split(/\s+/).filter(t => t.length > 1))]
+    .sort((a, b) => b.length - a.length);
+  if (!terms.length) return esc(raw);
+  const pattern = terms.map(t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+  let re;
+  try { re = new RegExp(`(${pattern})`, 'gi'); } catch { return esc(raw); }
+  let out = '';
+  let last = 0;
+  for (const m of raw.matchAll(re)) {
+    const idx = m.index ?? 0;
+    if (idx > last) out += esc(raw.slice(last, idx));
+    out += `<mark>${esc(m[0])}</mark>`;
+    last = idx + m[0].length;
+  }
+  if (last < raw.length) out += esc(raw.slice(last));
+  return out;
+}
+
+function getReadToken() {
+  try { return sessionStorage.getItem(TOKEN_KEY) || ''; } catch { return ''; }
+}
+
+async function apiFetch(url, opts = {}) {
+  const headers = new Headers(opts.headers || {});
+  const token = getReadToken();
+  if (token) headers.set('X-Read-Token', token);
+  const res = await fetch(url, { ...opts, headers });
+  if (res.status === 401) {
+    $('authBar').classList.add('show');
+    throw new Error('需要有效的 X-Read-Token 鉴权令牌');
+  }
+  if (!res.ok) {
+    let detail = `HTTP ${res.status}`;
+    try {
+      const errBody = await res.json();
+      if (errBody && errBody.detail) detail = typeof errBody.detail === 'string' ? errBody.detail : JSON.stringify(errBody.detail);
+    } catch {}
+    throw new Error(detail);
+  }
+  $('authBar').classList.remove('show');
+  return res.json();
+}
+
+$('saveTokenBtn').addEventListener('click', () => {
+  const val = $('readTokenInput').value.trim();
+  try {
+    if (val) sessionStorage.setItem(TOKEN_KEY, val);
+    else sessionStorage.removeItem(TOKEN_KEY);
+  } catch {}
+  loadStats();
+  loadTrending();
+  if ($('q').value.trim()) doSearch();
+});
 
 async function loadStats() {
   try {
-    const s = await (await fetch('/stats')).json();
-    const items = Object.entries(s.per_source).map(([k, v]) => `${SOURCE_ZH[k] || k} ${v.docs} 篇`);
+    const s = await apiFetch('/stats');
+    const items = Object.entries(s.per_source || {}).map(
+      ([k, v]) => `${esc(SOURCE_ZH[k] || k)} ${esc(v.docs)} 篇`
+    );
+    const hitPct = Math.round(((s.cache && s.cache.hit_rate) || 0) * 100);
     $('chips').innerHTML =
-      `<span class="chip">共 ${s.total_docs} 篇 · ${s.total_chunks} 块</span>` +
+      `<span class="chip">共 ${esc(s.total_docs)} 篇 · ${esc(s.total_chunks)} 块</span>` +
       items.map(t => `<span class="chip">${t}</span>`).join('') +
-      (s.reranker ? `<span class="chip">重排: ${s.reranker}</span>` : '') +
-      `<span class="chip">缓存命中 ${Math.round((s.cache.hit_rate || 0) * 100)}%</span>`;
-  } catch { $('chips').textContent = '统计接口不可用'; }
+      (s.reranker ? `<span class="chip">重排: ${esc(s.reranker)}</span>` : '') +
+      `<span class="chip">缓存命中 ${esc(hitPct)}%</span>`;
+  } catch (e) {
+    $('chips').textContent = '统计不可用：' + (e.message || e);
+  }
 }
 
 let timer = null;
+let searchCtrl = null;
+let searchSeq = 0;
+let askCtrl = null;
+let askSeq = 0;
+
 $('q').addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(doSearch, 350); });
 $('mode').addEventListener('change', doSearch);
 $('source').addEventListener('change', doSearch);
 $('k').addEventListener('change', doSearch);
+$('askBtn').addEventListener('click', doAsk);
+$('question').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') doAsk(); });
 
 async function doSearch() {
   const q = $('q').value.trim();
-  if (!q) { $('results').innerHTML = '<div class="empty">输入问题开始检索</div>'; $('meta').textContent = ''; return; }
+  if (!q) {
+    if (searchCtrl) searchCtrl.abort();
+    $('results').innerHTML = '<div class="empty">输入问题开始检索</div>';
+    $('meta').textContent = '';
+    return;
+  }
+  if (searchCtrl) searchCtrl.abort();
+  searchCtrl = new AbortController();
+  const seq = ++searchSeq;
+
   $('meta').textContent = '检索中…';
-  const url = `/search?q=${encodeURIComponent(q)}&mode=${$('mode').value}` +
-              `&source=${$('source').value}&k=${$('k').value}`;
+  const params = new URLSearchParams({ q, mode: $('mode').value, k: $('k').value });
+  const src = $('source').value;
+  if (src) params.set('source', src);
+
   try {
-    const r = await (await fetch(url)).json();
+    const r = await apiFetch(`/search?${params.toString()}`, { signal: searchCtrl.signal });
+    if (seq !== searchSeq) return;
     $('meta').textContent = `「${q}」${r.total} 条命中 · ${r.mode} · ${r.latency_ms} ms` + (r.cached ? ' · 缓存' : '');
     let html = '';
-    // 检索管线可视化：两路召回 → 融合 → 加权 → MMR → 噪声
     if (r.trace && r.trace.fused !== undefined) {
       const t = r.trace;
+      const noisePct = Number.isFinite(Number(t.noise_top)) ? (Number(t.noise_top) * 100).toFixed(0) : '0';
       html += `<div class="trace">` +
         `<span>管线：</span>` +
-        `<span title="BM25 路召回">BM25 ${t.bm25_candidates}</span>` +
-        `<span title="向量路召回">向量 ${t.vector_candidates}</span>` +
-        `<span title="RRF 融合">融合 ${t.fused}</span>` +
-        `<span title="信噪比加权">加权 ${t.weighted ?? '-'}</span>` +
-        `<span title="MMR 多样性 λ">MMR λ=${t.mmr_lambda}</span>` +
-        `<span class="${t.noise_top > 0.3 ? 'hot' : ''}" title="top结果中转录占比">噪声 ${(t.noise_top * 100).toFixed(0)}%</span>` +
+        `<span title="BM25 路召回">BM25 ${esc(t.bm25_candidates)}</span>` +
+        `<span title="向量路召回">向量 ${esc(t.vector_candidates)}</span>` +
+        `<span title="RRF 融合">融合 ${esc(t.fused)}</span>` +
+        `<span title="信噪比加权">加权 ${esc(t.weighted ?? '-')}</span>` +
+        `<span title="MMR 多样性 λ">MMR λ=${esc(t.mmr_lambda)}</span>` +
+        `<span class="${Number(t.noise_top) > 0.3 ? 'hot' : ''}" title="top结果中转录占比">噪声 ${esc(noisePct)}%</span>` +
         `</div>`;
     }
-    // 本库直答卡（摘录式，无需 LLM）
     if (r.digest) {
       const d = r.digest;
       html += `<div class="digest"><div class="tag">📖 本库直答 · 摘录自《${esc(d.title)}》</div>` +
         `<div class="text">${highlight(d.text, q)}</div>` +
-        `<a href="${esc(d.url)}" target="_blank" rel="noopener">查看原文 ↗</a></div>`;
+        `${renderLink(d.url, '查看原文 ↗')}</div>`;
     }
-    if (!r.results.length) {
-      if (!html) html = '<div class="empty">没有找到相关内容</div>';
+    const results = Array.isArray(r.results) ? r.results : [];
+    if (!results.length) {
+      html += '<div class="empty">没有找到相关内容</div>';
       $('results').innerHTML = html;
       return;
     }
-    html += r.results.map((h, i) => `
+    html += results.map((h, i) => {
+      const chScores = h.channel_scores
+        ? Object.entries(h.channel_scores)
+            .map(([c, v]) => `<span>${esc(c)}: ${esc(Number(v).toFixed(3))}</span>`)
+            .join('')
+        : '';
+      const chList = Array.isArray(h.channels) ? h.channels.map(c => esc(c)).join(' + ') : '';
+      return `
       <div class="item">
-        <span class="rank">${i + 1}</span><a class="title" href="${esc(h.url || h.path)}" target="_blank" rel="noopener">${esc(h.doc_title)}</a>
+        <span class="rank">${i + 1}</span>${renderLink(h.url || h.path, esc(h.doc_title), 'title')}
         <div class="badges">
-          <span class="badge">${SOURCE_ZH[h.source] || h.source}</span>
+          <span class="badge">${esc(SOURCE_ZH[h.source] || h.source)}</span>
           <span>${esc(h.category)}</span>
-          <span>score ${h.score}</span>
-          <span>w ${h.weight}</span>
-          <span>${h.channels.join(' + ')}</span>
-          ${h.channel_scores ? Object.entries(h.channel_scores).map(([c, v]) => `<span>${c}: ${Number(v).toFixed(3)}</span>`).join('') : ''}
+          <span>score ${esc(h.score)}</span>
+          <span>w ${esc(h.weight)}</span>
+          <span>${chList}</span>
+          ${chScores}
         </div>
         <p class="snippet">${highlight(h.snippet, q)}</p>
         <details class="ke-drawer"><summary>📄 原文上下文（引用抽屉）</summary><pre>${highlight(h.parent || h.text, q)}</pre></details>
         <div class="ke-relbar"><span class="ke-relbtn" data-doc="${esc(h.doc_id)}" data-i="${i}">🔗 相关笔记</span></div>
         <div class="ke-rel" id="rel-${i}"></div>
-      </div>`).join('');
+      </div>`;
+    }).join('');
     $('results').innerHTML = html;
-  } catch (e) { $('meta').textContent = '检索失败：' + e; }
+  } catch (e) {
+    if (e.name === 'AbortError' || seq !== searchSeq) return;
+    $('meta').textContent = '检索失败：' + (e.message || e);
+  }
 }
 
 async function doAsk() {
   const question = $('question').value.trim();
   if (!question) return;
+  if (askCtrl) askCtrl.abort();
+  askCtrl = new AbortController();
+  const seq = ++askSeq;
+
   $('askOut').innerHTML = '<p class="snippet">思考中…</p>';
+  const payload = { question, k: Number($('k').value) };
+  const src = $('source').value;
+  if (src) payload.source = src;
+
   try {
-    const r = await (await fetch('/ask', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ question, k: Number($('k').value) }),
-    })).json();
-    if (r.mode === 'retrieval-only' || r.mode === 'no-evidence') {
-      const rows = (r.evidence || []).map(ev => `
-        <a href="${esc(ev.url || ev.path)}" target="_blank" rel="noopener">[${ev.n}] ${esc(ev.title)} · ${esc(ev.snippet || '')}</a>`).join('');
+    const r = await apiFetch('/ask', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      signal: askCtrl.signal,
+    });
+    if (seq !== askSeq) return;
+    if (r.mode === 'no-evidence') {
+      $('askOut').innerHTML = `<p class="snippet">${esc(r.answer || '资料库中没有检索到相关内容。')}</p>`;
+    } else if (r.mode === 'retrieval-only') {
+      const rows = (r.evidence || []).map(ev =>
+        renderLink(ev.url || ev.path, `[${esc(ev.n)}] ${esc(ev.title)} · ${esc(ev.snippet || '')}`)
+      ).join('');
       $('askOut').innerHTML =
-        `<p class="snippet">未配置 LLM（KE_QA_MODEL），以下为检索证据（模式: ${r.mode}）：</p><div class="cites">${rows}</div>`;
+        `<p class="snippet">未配置 LLM（KE_QA_MODEL），以下为检索证据（模式: ${esc(r.mode)}）：</p><div class="cites">${rows}</div>`;
     } else {
       const cites = (r.citations || []).map(c =>
-        `<a href="${esc(c.url || c.path)}" target="_blank" rel="noopener">[${c.n}] ${esc(c.title)}</a>`).join('');
+        renderLink(c.url || c.path, `[${esc(c.n)}] ${esc(c.title)}`)
+      ).join('');
       $('askOut').innerHTML =
         `<div class="answer">${esc(r.answer)}</div><div class="cites">${cites}</div>`;
     }
-  } catch (e) { $('askOut').innerHTML = `<p class="snippet">失败：${esc(e)}</p>`; }
+  } catch (e) {
+    if (e.name === 'AbortError' || seq !== askSeq) return;
+    $('askOut').innerHTML = `<p class="snippet">失败：${esc(e.message || e)}</p>`;
+  }
 }
 
 async function loadRelated(docId, idx) {
   const box = document.getElementById('rel-' + idx);
-  if (!box) return;
-  if (box.dataset.loaded) { box.innerHTML = ''; box.dataset.loaded = ''; return; }
+  if (!box || box.dataset.loading === '1') return;
+  if (box.dataset.loaded === '1') { box.innerHTML = ''; box.dataset.loaded = ''; return; }
+  box.dataset.loading = '1';
   box.innerHTML = '<span class="sim">查找中…</span>';
   try {
-    const r = await (await fetch(`/related?doc_id=${encodeURIComponent(docId)}&k=5`)).json();
-    box.innerHTML = r.related.length
-      ? r.related.map(x => `<a href="${esc(x.url || x.path)}" target="_blank" rel="noopener"><span class="sim">${(x.sim * 100).toFixed(0)}%</span>${esc(x.title)} <span class="sim">${SOURCE_ZH[x.source] || x.source}</span></a>`).join('')
+    const r = await apiFetch(`/related?doc_id=${encodeURIComponent(docId)}&k=5`);
+    const items = Array.isArray(r.related) ? r.related : [];
+    box.innerHTML = items.length
+      ? items.map(x => renderLink(
+          x.url || x.path,
+          `<span class="sim">${esc((Number(x.sim) * 100).toFixed(0))}%</span>${esc(x.title)} <span class="sim">${esc(SOURCE_ZH[x.source] || x.source)}</span>`
+        )).join('')
       : '<span class="sim">没有找到语义相近的笔记</span>';
     box.dataset.loaded = '1';
-  } catch (e) { box.innerHTML = '<span class="sim">失败：' + esc(e) + '</span>'; }
+  } catch (e) {
+    box.innerHTML = `<span class="sim">失败：${esc(e.message || e)}</span>`;
+  } finally {
+    box.dataset.loading = '';
+  }
 }
 
 // 结果卡内按钮用事件委托（列表每次重绘都会重建 DOM）
@@ -243,8 +391,8 @@ $('results').addEventListener('click', (ev) => {
 async function loadTrending() {
   // 用 DOM API 构建热点节点（textContent），杜绝存储型 XSS
   try {
-    const t = await (await fetch('/stats/trending?days=30&limit=8')).json();
-    if (!t.items.length) return;
+    const t = await apiFetch('/stats/trending?days=30&limit=8');
+    if (!t.items || !t.items.length) return;
     const box = $('trending');
     box.textContent = '近期热点：';
     for (const item of t.items) {
@@ -256,7 +404,8 @@ async function loadTrending() {
   } catch {}
 }
 
-loadStats(); loadTrending();
+loadStats();
+loadTrending();
 </script>
 </body>
 </html>

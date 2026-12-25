@@ -1,9 +1,9 @@
-# 每周增量更新知识引擎 —— 任务计划程序 / 手动均可调用
+﻿# 每周增量更新知识引擎 —— 任务计划程序 / 手动均可调用
 # 注册计划任务（每周日 22:00）：
 #   schtasks /Create /TN "KnowledgeEngine-WeeklyUpdate" /SC WEEKLY /D SUN /ST 22:00 ^
-#     /TR "powershell -ExecutionPolicy Bypass -File D:\02-项目\knowledge-engine\scripts\weekly_update.ps1" /F
+#     /TR "powershell -ExecutionPolicy Bypass -File <repo-root>\scripts\weekly_update.ps1" /F
 $ErrorActionPreference = "Stop"
-$Root = "D:\02-项目\knowledge-engine"
+$Root = Split-Path -Parent $PSScriptRoot
 $LogDir = Join-Path $Root "logs"
 New-Item -ItemType Directory -Force -Path $LogDir | Out-Null
 $Log = Join-Path $LogDir ("update_" + (Get-Date -Format "yyyy-MM-dd") + ".log")
@@ -28,9 +28,9 @@ try {
     "服务未运行，跳过热加载" | Tee-Object -FilePath $Log -Append
 }
 
-# 4) 把静态索引导入 VitePress 工程 public/（按需保留）
-$VitePressPublic = "E:\02-项目\ai资料(豆包)\_知识站构建（VitePress）\public"
-if (Test-Path $VitePressPublic) {
+# 4) 把静态索引导入 VitePress 工程 public/（通过环境变量 KE_VITEPRESS_PUBLIC 按需启用）
+$VitePressPublic = $env:KE_VITEPRESS_PUBLIC
+if ($VitePressPublic -and (Test-Path $VitePressPublic)) {
     Copy-Item (Join-Path $Root "public\knowledge-index.json") $VitePressPublic -Force
     "静态索引已同步到 VitePress public/" | Tee-Object -FilePath $Log -Append
 }

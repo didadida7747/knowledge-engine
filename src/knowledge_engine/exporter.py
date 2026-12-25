@@ -9,23 +9,39 @@ from .config import _find_project_root, load_settings
 
 
 def export_search_json(excerpt: int = 300, out_path: str | None = None) -> Path:
-    """导出轻量文档索引。摘录取每篇前 5 块中最长的（首块常是元信息头）。"""
+    """导出轻量文档索引。单趟内存归组取每篇前 5 块最长者，消除 N+1 SQLite 查询。"""
     from .store import Store
 
     s = load_settings()
-    store = Store(s.db_path)
+    store = Store(s.db_path, read_only=True)
     docs_meta = store.all_docs()
-    by_doc: dict[str, object] = {}
-    for row in store.all_chunks():  # 一次遍历建 doc_id → 首个块行 索引
-        by_doc.setdefault(row.doc_id, row)
+
+    first_row: dict[str, object] = {}
+    best_excerpt: dict[str, str] = {}
+    seen_counts: dict[str, int] = {}
+
+    for row in store.all_chunks():  # all_chunks 按 (doc_id, seq) 升序，一次遍历完成
+        did = row.doc_id
+        first_row.setdefault(did, row)
+        cnt = seen_counts.get(did, 0)
+        if cnt < 5:
+            seen_counts[did] = cnt + 1
+            prev = best_excerpt.get(did, "")
+            if len(row.text) > len(prev):
+                best_excerpt[did] = row.text
+
     docs = []
     for d in docs_meta:
-        r = by_doc.get(d["doc_id"])
+        did = d["doc_id"]
+        r = first_row.get(did)
         docs.append({
-            "id": d["doc_id"], "source": r.source if r else "",
-            "title": d["title"], "category": r.category if r else "",
-            "url": r.url if r else "", "path": d["path"],
-            "excerpt": store.seed_text(d["doc_id"], limit=excerpt).replace("\n", " "),
+            "id": did,
+            "source": r.source if r else d.get("source", ""),
+            "title": d["title"],
+            "category": r.category if r else d.get("category", ""),
+            "url": r.url if r else "",
+            "path": d["path"],
+            "excerpt": best_excerpt.get(did, "")[:excerpt].replace("\n", " "),
         })
     docs.sort(key=lambda x: (x["source"], x["category"], x["title"]))
     payload = {
